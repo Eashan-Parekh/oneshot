@@ -1,0 +1,94 @@
+# Persist
+
+A Claude Code plugin that turns a rough idea into a finished, tested project. You describe what you want, answer a few questions and approve a short plan. Claude then builds, tests and refines it without needing a prompt at every step.
+
+```
+/persist a web app that organises my assignments and builds a study plan
+```
+
+> **Status: pre-release.** The mechanics are tested, but Persist has not yet been proven on a range of real projects. See [what has been verified](docs/STATUS.md).
+
+## Install
+
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Git. Replace `<owner>/<repo>` with this repository's address.
+
+```bash
+claude plugin install persist --marketplace <owner>/<repo>
+```
+
+On versions before 2.1.292, run `claude plugin marketplace add <owner>/<repo>` and then `claude plugin install persist@persist`. In the desktop app, use the plugin manager to add the same marketplace.
+
+Start a new session in your project's folder and type `/persist`, followed by your idea.
+
+## Uninstall
+
+```bash
+claude plugin uninstall persist@persist
+claude plugin marketplace remove persist
+```
+
+This removes everything Persist added outside your projects. Each project keeps its `.persist/` folder, which you can delete. If an overnight run is active, stop it first by asking Claude to stop it.
+
+## What happens in a run
+
+1. **Discovery.** Claude asks only what changes the result, recommends useful tools, and agrees with you what "done" means.
+2. **Building.** It works through that list, committing as it goes. If it tries to stop early, a check sends it back to the open items.
+3. **Finishing.** It tests the whole project, gets one independent review, fixes what is real, and reports honestly what works and what doesn't.
+
+Projects with an interface are also used in a real browser, reviewed from screenshots at phone, tablet and desktop sizes, and refined.
+
+| Command | Does |
+|---|---|
+| `/persist <idea>` | Starts a project |
+| `/persist status` | Shows progress |
+| `/persist resume` | Continues an interrupted run |
+| `/persist overnight` | Moves the run to the background |
+
+If another command is already called `persist`, use `/persist:persist`.
+
+## Usage limits
+
+Persist never bypasses limits. It saves its state and continues when usage is available again.
+
+| | Session left open | Overnight mode |
+|---|---|---|
+| 5-hour limit | Claude Code waits and continues. In the desktop app, tick **Auto-continue when limits reset** | Waits and continues |
+| Weekly limit | Doesn't wait by itself if the reset is over 24 hours away | Waits |
+| Closing the terminal or app | Stops the run | Keeps going |
+| Computer restarted | `/persist resume` | Ask Claude to check the overnight run; it restarts where it left off |
+| Computer asleep | Paused | Paused |
+
+Overnight mode needs the `claude` command installed and signed in (`claude auth login`). Expect bursts of work with long waits on smaller plans. With an API key, every request is billed, so set a spending limit first.
+
+## Safety
+
+- Persist uses Claude Code's auto mode and never turns permission checks off.
+- It won't spend money, use `sudo`, or publish and push without being asked to. Overnight, `sudo`, `git push` and `npm publish` are blocked outright.
+- System-wide installs and third-party skills happen only if you approved them in the plan. Everything installed is listed in `.persist/installed.md`.
+
+It still runs code on your computer with your permissions. Read [SECURITY.md](SECURITY.md) before leaving it unattended.
+
+## Compatibility
+
+Only combinations that have actually been tested are marked as working.
+
+| | Status |
+|---|---|
+| macOS 26, Claude Code 2.1.353 | Tested |
+| Linux | Not tested yet; written for it |
+| Windows | Not tested. Needs Git Bash or WSL for the hooks |
+| Other Agent Skills tools | Not tested. The instructions load, but nothing enforces completion and there is no overnight mode |
+
+The skill folder can also be copied on its own to `~/.claude/skills/persist`. That gives you the instructions without the completion check or reminders.
+
+## Troubleshooting
+
+- **`/persist` isn't found:** start a new session after installing, and check `claude plugin list`.
+- **The run says `stalled`:** Claude stopped making progress. Read `.persist/now.md`, remove the obstacle, then `/persist resume`.
+- **The run says `blocked`:** it needs something from you. `/persist status` shows what.
+- **Claude keeps working when you want it to stop:** ask it to pause the run.
+- **An overnight run gets nothing done:** auto mode may be unavailable on your account, so actions are refused. Use a normal session instead.
+
+## More
+
+[Architecture](docs/ARCHITECTURE.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)

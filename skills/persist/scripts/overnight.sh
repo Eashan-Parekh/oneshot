@@ -6,6 +6,7 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd); . "$here/lib.sh"; find_root
 claude=${PERSIST_CLAUDE:-claude}
+mode=${PERSIST_PERMISSION_MODE:-auto}
 die() { echo "$1" >&2; exit 1; }
 [ -f "$P/run" ] || die "No Persist run in $root. Finish discovery first."
 
@@ -14,17 +15,22 @@ settings() {
   # denyInsteadOfPrompting: a prompt would hang the session all night.
   # bgIsolation none: work in the project folder, not a separate worktree.
   # RETRY_WATCHDOG: wait for a usage limit to reset, then continue.
-  printf '{"permissions":{"denyInsteadOfPrompting":true,"deny":[%s]},"worktree":{"bgIsolation":"none"},"env":{"CLAUDE_CODE_RETRY_WATCHDOG":"1"}}' "$deny"
+  # The allow rules cover only Persist's own state script, or the run could never mark itself done.
+  printf '{"permissions":{"denyInsteadOfPrompting":true,"allow":["Bash(sh %s/persist.sh *)","Bash(sh \\"%s/persist.sh\\" *)"],"deny":[%s]},"worktree":{"bgIsolation":"none"},"env":{"CLAUDE_CODE_RETRY_WATCHDOG":"1"}}' "$here" "$here" "$deny"
 }
 agent_field() { # session-id field: value from `claude agents`, empty if absent
   "$claude" agents --json --all 2>/dev/null | awk -v id="$1" -v f="\"$2\"" 'BEGIN{RS="}"} index($0,"\"sessionId\": \"" id) && match($0, f ": *\"?[^\",\n]*") {v=substr($0,RSTART,RLENGTH); sub(/^[^:]*: *"?/,"",v); print v; exit}'
 }
+alive() { # session id: is its process really there? The list can name a process that has just died.
+  [ -n "$1" ] || return 1
+  pid=$(agent_field "$1" pid); [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
 launch() { # claude arguments...
-  out=$(cd "$root" && CLAUDE_CODE_RETRY_WATCHDOG=1 "$claude" --bg --permission-mode auto --settings "$(settings)" "$@" 2>&1)
+  out=$(cd "$root" && CLAUDE_CODE_RETRY_WATCHDOG=1 "$claude" --bg --permission-mode "$mode" --settings "$(settings)" "$@" 2>&1)
   id=$(printf '%s\n' "$out" | sed -n 's/.*backgrounded[^0-9a-f]*\([0-9a-f]\{8\}\).*/\1/p' | head -n 1)
   [ -n "$id" ] || { echo "$out" >&2; return 1; }
+  i=0; until alive "$id" || [ $i -ge 15 ]; do sleep 1; i=$((i + 1)); done # a new session takes a moment to be listed
   run_set session "$(agent_field "$id" sessionId)"; run_set mode overnight
-  pid=$(agent_field "$id" pid)
   if [ -n "$pid" ] && command -v caffeinate >/dev/null 2>&1; then nohup caffeinate -i -w "$pid" >/dev/null 2>&1 & fi
 }
 
@@ -33,7 +39,7 @@ case ${1:-} in
     command -v "$claude" >/dev/null 2>&1 || die "The claude command is not installed. See https://code.claude.com/docs/en/setup"
     "$claude" auth status >/dev/null 2>&1 || die "The claude command is signed out. Run: claude auth login"
     [ "$(count ' ')" -gt 0 ] || die "No open criteria in .persist/criteria.md."
-    if [ "$(run_get mode)" = overnight ] && [ -n "$(agent_field "$(run_get session)" pid)" ]; then die "Already running in the background: $(run_get session)"; fi
+    if [ "$(run_get mode)" = overnight ] && alive "$(run_get session)"; then die "Already running in the background: $(run_get session)"; fi
     [ "${2:-}" = --allow-push ] && run_set allow_push yes || run_set allow_push no
     rm -f "$P/gate"; run_set status running; run_set reason ""; run_set revivals 0
     launch "/persist resume" || die "The background session did not start."
@@ -44,7 +50,7 @@ case ${1:-} in
     mkdir "$P/lock" 2>/dev/null || { echo "Another check is in progress."; exit 0; }
     trap 'rmdir "$P/lock" 2>/dev/null' EXIT
     sid=$(run_get session)
-    if [ -n "$(agent_field "$sid" pid)" ]; then echo "Running: $sid"; exit 0; fi
+    if alive "$sid" || { sleep 5; alive "$sid"; }; then echo "Running: $sid"; exit 0; fi
     fp=$(fingerprint); n=$(run_get revivals)
     if [ "$fp" = "$(run_get revival_fp)" ]; then n=$(( ${n:-0} + 1 )); else n=1; fi
     if [ "$n" -gt 3 ]; then

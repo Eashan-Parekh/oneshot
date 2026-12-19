@@ -1,0 +1,67 @@
+"""Local stand-in for the Claude API, for tests. Never contacts the network.
+
+usage: fake_api.py PORT LIMIT_SECONDS LOG STEPS_FILE
+For LIMIT_SECONDS every request gets a 5-hour usage limit error. After that the "model" plays
+STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn.
+"""
+import http.server, json, sys, time
+
+port, limit, log = int(sys.argv[1]), float(sys.argv[2]), open(sys.argv[3], "a", buffering=1)
+steps, start = json.load(open(sys.argv[4])), time.time()
+reset = int(start + limit) + 1 if limit else 0
+
+
+class Handler(http.server.BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *args):
+        pass
+
+    def reply(self, status, body, headers):
+        self.send_response(status)
+        for key, value in {**headers, "content-length": str(len(body))}.items():
+            self.send_header(key, value)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_HEAD(self):
+        self.reply(200, b"", {})
+
+    def do_GET(self):
+        self.reply(404, b"{}", {"content-type": "application/json"})
+
+    def do_POST(self):
+        request = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
+        messages, main = request.get("messages", []), any(t.get("name") == "Bash" for t in request.get("tools") or [])
+        turn = sum(m["role"] == "assistant" for m in messages)
+        entry = {"t": round(time.time() - start, 1), "main": main, "turn": turn, "last": json.dumps(messages[-1:])[-700:]}
+        if time.time() < reset:
+            log.write(json.dumps({**entry, "status": 429}) + "\n")
+            unified = "anthropic-ratelimit-unified-"
+            headers = {"content-type": "application/json", "retry-after": str(max(1, int(reset - time.time()))),
+                       unified + "status": "rejected", unified + "representative-claim": "five_hour", unified + "reset": str(reset),
+                       unified + "5h-status": "rejected", unified + "5h-reset": str(reset), unified + "5h-utilization": "1.0",
+                       unified + "overage-status": "rejected", unified + "overage-disabled-reason": "org_level_disabled"}
+            error = {"type": "error", "error": {"type": "rate_limit_error", "message": "usage limit (fake)"}}
+            return self.reply(429, json.dumps(error).encode(), headers)
+        log.write(json.dumps({**entry, "status": 200}) + "\n")
+        command = steps[turn] if main and turn < len(steps) and "UNRELATED" not in json.dumps(messages) else None
+        if command:
+            block = {"type": "tool_use", "id": f"toolu_{turn}", "name": "Bash", "input": {}}
+            delta = {"type": "input_json_delta", "partial_json": json.dumps({"command": command, "description": "test step"})}
+            stop = "tool_use"
+        else:
+            block, delta, stop = {"type": "text", "text": ""}, {"type": "text_delta", "text": f"turn {turn} over"}, "end_turn"
+        message = {"id": f"msg_{time.time_ns()}", "type": "message", "role": "assistant", "model": request.get("model", "x"),
+                   "content": [], "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 1}}
+        if not request.get("stream"):
+            message.update(content=[{"type": "text", "text": "ok"}], stop_reason="end_turn")
+            return self.reply(200, json.dumps(message).encode(), {"content-type": "application/json"})
+        events = [("message_start", {"message": message}), ("content_block_start", {"index": 0, "content_block": block}),
+                  ("content_block_delta", {"index": 0, "delta": delta}), ("content_block_stop", {"index": 0}),
+                  ("message_delta", {"delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": 5}}), ("message_stop", {})]
+        body = "".join(f"event: {name}\ndata: {json.dumps({'type': name, **data})}\n\n" for name, data in events)
+        self.reply(200, body.encode(), {"content-type": "text/event-stream"})
+
+
+http.server.ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
