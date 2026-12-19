@@ -4,9 +4,9 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 
 ## Now
 
-- **Current step:** 4, evaluation. Everything that can be tested without a real model passes: 31 unit checks and 30 checks in real Claude Code sessions against a fake API.
+- **Current step:** 4, evaluation. Trial 1 is a provisional pass: function, design and honesty were good when tested independently. Details are in `TRIALS.md`.
 - **Installed for the trial:** commit `5739ef3`, copied to the owner's Claude skills folder on 2026-12-18 with every file verified. Remove it by deleting that `persist` folder. Rehearsed: no commands, hooks or settings remain; Claude Code keeps two usage counters in `.claude.json` and the old transcripts.
-- **Next action:** trial 1, judged by `TRIALS.md`. Overnight tests wait until it has been evaluated.
+- **Next action:** the owner tries the trial 1 result with a real bank file and says whether they would use it. Then build the same idea without Persist, to see what Persist adds and whether it is worth its cost. That takes roughly half a Pro 5-hour window, so ask first. Overnight tests come after that, when the owner says so.
 - **How to run the tests here:** `sh tests/unit.sh`, and `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`. `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
 
 ## Milestones
@@ -14,15 +14,15 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 | Step | Status |
 |---|---|
 | 0. Open questions | Done, except two that need the owner's signed-in CLI (below) |
-| 1. Core skill | Written and loads correctly. **Not yet tried with a real model** |
+| 1. Core skill | Works. One real project built end to end |
 | 2. Hooks and loop safeguards | Done and tested |
 | 3. Overnight mode | Start, wait, restart and stop work in simulation. Not tested at a real limit, through real sleep or after a real reboot. Starting by itself at login isn't built |
-| 4. Evaluation and audits | Instructions checked against the main `prompt-audit` patterns, three changes made. The full `prompt-audit` and `harness-audit` procedures and the comparison with plain Claude Code are not done |
+| 4. Evaluation and audits | Instructions checked against the main `prompt-audit` patterns, three changes made. Trial 1 done. The full `prompt-audit` and `harness-audit` procedures and the comparison with plain Claude Code are not done |
 | 5. Release | Documents, licence and CI workflow written; install, run and uninstall pass in a clean configuration. Not published; CI has never run; Linux and Windows untested |
 
 ## Needs the owner
 
-- A project idea for trial 1, and answers to its discovery questions.
+- A verdict on trial 1, using a real bank file, and a double-click test of its launcher.
 - The CLI installed and signed in, for the overnight tests that remain.
 - A public name and repository address. Several projects are already called "claude-persist". `<owner>/<repo>` in the README is a placeholder.
 

@@ -6,7 +6,7 @@ A Claude Code plugin that turns a rough idea into a finished, tested project. Yo
 /persist a web app that organises my assignments and builds a study plan
 ```
 
-> **Status: pre-release.** The mechanics are tested, but Persist has not yet been proven on a range of real projects. See [what has been verified](docs/STATUS.md).
+> **Status: pre-release.** The mechanics are tested and one real project has been built and independently checked ([results](docs/TRIALS.md)). That is not yet a range of projects. See [what has been verified](docs/STATUS.md).
 
 ## Install
 
