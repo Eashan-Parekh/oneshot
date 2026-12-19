@@ -19,7 +19,7 @@ ok "gate output is valid JSON" 'echo "$o" | python3 -c "import json,sys; json.lo
 ok "unrelated session may stop" '[ -z "$(hook gate other)" ]'
 sub='{"id":"1","type": "subagent"}'; shl='{"id":"1","type": "shell"}'
 o=$(hook gate owner "$sub"); ok "waiting on a subagent may stop" '[ -z "$o" ]'
-o=$(hook gate owner "$shl"); ok "dev server is no excuse" 'echo "$o" | grep -q block'
+o=$(hook gate owner "$shl"); ok "dev server is no excuse, but waiting is explained" 'echo "$o" | grep -q "block.*foreground command"'
 ok "done refused while open" '! ps_ set done >/dev/null && [ "$(st)" = running ]'
 ps_ set paused >/dev/null; ok "paused run may stop" '[ -z "$(hook gate owner)" ]'
 printf -- '- [x] one\n- [!] two\n' > .persist/criteria.md; ps_ set running >/dev/null
@@ -32,6 +32,8 @@ ok "stalls on no change, notes do not count" '[ "$(st)" = stalled ]'; ok "stall 
 ps_ resume >/dev/null; ok "resume clears the stall" '[ "$(st)" = running ] && [ ! -f .persist/gate ]'
 new edits; ps_ start >/dev/null; for i in 1 2 3 4 5 6 7 8 9 10; do echo $i >> a.txt; hook gate owner >/dev/null; done
 ok "edits count as progress" '[ "$(st)" = running ]'; echo x >> a.txt; hook gate owner >/dev/null; ok "but not for ever" '[ "$(st)" = stalled ]'
+new unborn; rm -rf .git; git init -q; ps_ start >/dev/null; for i in 1 2 3 4 5 6; do echo $i >> a.txt; git add a.txt; hook gate owner >/dev/null; done
+ok "changes count before the first commit" '[ "$(st)" = running ]'
 new progress; ps_ start >/dev/null; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13; do echo "- [x] n$i" >> .persist/criteria.md; sed -i.b "1s/.*/- [ ] one $i/" .persist/criteria.md; rm -f .persist/*.b; [ $((i%5)) = 0 ] && echo "- [ ] more $i" >> .persist/criteria.md; hook gate owner >/dev/null; done
 ok "closing criteria never stalls" '[ "$(st)" = running ]'
 

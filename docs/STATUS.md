@@ -4,22 +4,26 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 
 ## Now
 
-- **Current step:** 3, overnight mode. `sh tests/unit.sh` passes (30). In `tests/integration.sh`, install, finish, stall and night pass; `crash` is being fixed.
-- **Bug being fixed:** just after `overnight.sh start`, `claude agents --json` may not show a pid yet, so `check` started a duplicate. Fix: `launch` waits for the pid, and `check` confirms a death twice before restarting.
-- **How to run the integration tests here:** `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`; `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
-- **Next action:** get `crash` passing, rerun everything, commit. Then README, LICENSE (MIT), CHANGELOG, SECURITY, CONTRIBUTING, CI workflow.
-- **After that:** one real-model trial of `/persist` on a small project, then `prompt-audit` and `harness-audit`. Update `ARCHITECTURE.md` where the build differs: shell instead of Python, `criteria.md` and `run` instead of JSON, reboot job deferred, `overnight/` folded into `skills/persist/scripts/`.
+- **Current step:** 4, evaluation. Everything that can be tested without a real model passes: 31 unit checks and 30 checks in real Claude Code sessions against a fake API.
+- **Next action:** a real trial. Install Persist on the owner's machine (needs their OK), run `/persist` on a small project in a new session, and judge the result. This is the first test of whether the instructions lead to good projects.
+- **How to run the tests here:** `sh tests/unit.sh`, and `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`. `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
 
 ## Milestones
 
 | Step | Status |
 |---|---|
-| 0. Open questions | Done, two items need the owner (below) |
-| 1. Core skill | Written; not yet tried with a real model |
-| 2. Hooks and loop safeguards | Done: unit and real-session tests pass |
-| 3. Overnight mode | In progress |
-| 4. Evaluation and audits | Not started |
-| 5. Release | Not started |
+| 0. Open questions | Done, except two that need the owner's signed-in CLI (below) |
+| 1. Core skill | Written and loads correctly. **Not yet tried with a real model** |
+| 2. Hooks and loop safeguards | Done and tested |
+| 3. Overnight mode | Start, wait, restart and stop work in simulation. Not tested at a real limit, through real sleep or after a real reboot. Starting by itself at login isn't built |
+| 4. Evaluation and audits | Instructions checked against the main `prompt-audit` patterns, three changes made. The full `prompt-audit` and `harness-audit` procedures and the comparison with plain Claude Code are not done |
+| 5. Release | Documents, licence and CI workflow written; install, run and uninstall pass in a clean configuration. Not published; CI has never run; Linux and Windows untested |
+
+## Needs the owner
+
+- Permission to install Persist on this Mac for the real trial.
+- The CLI installed and signed in, for the overnight tests that remain.
+- A public name and repository address. Several projects are already called "claude-persist". `<owner>/<repo>` in the README is a placeholder.
 
 ## Step 0 results
 
@@ -47,4 +51,6 @@ Consequence: the reboot job that starts by itself at login is **not built** unti
 
 - Background sessions move into a separate Git worktree by default. `worktree.bgIsolation: none` keeps the work in the project folder.
 - An overnight session could be refused its own state script and never finish. It now has a narrow allow rule.
-- `claude agents` can list a dead process as alive, or a new one without a pid. The script checks the process itself.
+- `claude agents` can list a dead process as alive, or a new one without a pid. The script checks the process itself and waits for a new session to be listed.
+- Resuming a dead background session continues the conversation under a new session ID, so the run's owner is updated.
+- Started from inside another Claude session, the background run works normally.

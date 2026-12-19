@@ -17,7 +17,7 @@ fingerprint() {
   (
     cd "$P/.." || exit 0
     cat .persist/criteria.md 2>/dev/null
-    if git rev-parse --git-dir >/dev/null 2>&1; then
+    if git rev-parse -q --verify HEAD >/dev/null 2>&1; then
       git rev-parse HEAD 2>/dev/null
       git diff HEAD -- . ':(exclude).persist' 2>/dev/null
       git ls-files -o --exclude-standard -- . ':(exclude).persist' 2>/dev/null | while IFS= read -r f; do ls -ln "$f" 2>/dev/null; done

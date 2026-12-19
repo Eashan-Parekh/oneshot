@@ -62,8 +62,8 @@ Overnight mode needs the `claude` command installed and signed in (`claude auth 
 
 ## Safety
 
-- Persist uses Claude Code's auto mode and never turns permission checks off.
-- It won't spend money, use `sudo`, or publish and push without being asked to. Overnight, `sudo`, `git push` and `npm publish` are blocked outright.
+- Persist is meant for Claude Code's auto mode, which reviews risky actions. It never turns permission checks off. In stricter modes it works, but stops to ask for approvals.
+- It won't spend money, use `sudo`, or publish and push without being asked to. Overnight, `sudo`, `npm publish` and (unless you allow it) `git push` are blocked outright.
 - System-wide installs and third-party skills happen only if you approved them in the plan. Everything installed is listed in `.persist/installed.md`.
 
 It still runs code on your computer with your permissions. Read [SECURITY.md](SECURITY.md) before leaving it unattended.
@@ -74,12 +74,12 @@ Only combinations that have actually been tested are marked as working.
 
 | | Status |
 |---|---|
-| macOS 26, Claude Code 2.1.353 | Tested |
+| macOS 26, Claude Code 2.1.353 | Tested with a simulated Claude API and simulated usage limits. Not yet tested against a real subscription limit |
 | Linux | Not tested yet; written for it |
 | Windows | Not tested. Needs Git Bash or WSL for the hooks |
 | Other Agent Skills tools | Not tested. The instructions load, but nothing enforces completion and there is no overnight mode |
 
-The skill folder can also be copied on its own to `~/.claude/skills/persist`. That gives you the instructions without the completion check or reminders.
+Without a marketplace, copy this whole repository to `~/.claude/skills/persist`; it loads as a plugin with everything included. Copying only `skills/persist` there gives you the instructions without the completion check or reminders.
 
 ## Troubleshooting
 

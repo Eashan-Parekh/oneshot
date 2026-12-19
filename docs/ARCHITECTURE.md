@@ -6,7 +6,7 @@ Persist is a Claude Code plugin that takes a rough idea, asks the questions that
 
 Each claim about Claude Code is marked by how it was checked, against version 2.1.353 on macOS:
 
-- **[T]** tested during Phase 1, using throwaway plugins and a local fake API server
+- **[T]** tested with real Claude Code and a local fake API server
 - **[D]** stated in the official docs, not tested
 - **[U]** not verified; must be tested before we rely on it
 
@@ -16,7 +16,7 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 2. **Project state lives in files**, so any session can pick up the work, including one that has never seen the conversation.
 3. **A completion gate** (a Stop hook) keeps Claude working while agreed criteria are still open.
 4. **Claude Code's own retry watchdog and background service** carry a run across usage limits.
-5. **One small custom script, the reviver**, covers what native features don't: restarting a run after a reboot or a dead process. It is optional.
+5. **One small script, `overnight.sh`**, starts a background run and restarts it if it dies. It is optional, and runs only when asked.
 
 ### What can and can't be promised
 
@@ -25,8 +25,8 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 | Work for hours without "continue" prompts | Yes |
 | Continue by itself after a 5-hour limit resets | Yes: in an open session [D], or in a background run [T, simulated limit] |
 | Continue by itself after a weekly limit resets | Background runs only [D]. An open session doesn't start that wait by itself when the reset is over 24 hours away |
-| Survive a killed process | Yes: resuming kept the original prompt [T]. Restarting it automatically needs the background service or the reviver |
-| Survive a reboot | Only with the reviver, and only after the user logs in [U] |
+| Survive a killed process | Yes. The background service restarts a killed worker by itself [T]. If the service died too, `overnight.sh check` restarts the run with its conversation [T] |
+| Survive a reboot | With one command after logging in: `overnight.sh check`. Same situation as a killed service and worker [T]; an actual reboot is [U]. Nothing starts by itself yet (section 5) |
 | Work while the laptop sleeps or the lid is closed | No, not locally. A cloud session is the alternative |
 | Finish any project overnight | No. On smaller plans, usage runs out long before the night does (section 5) |
 | Guarantee zero interruptions | No. Expired logins, spending and missing credentials need a person |
@@ -48,7 +48,7 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 | Background sessions | Host for overnight runs; no terminal needed | Stopped by shutdown [D] | CLI installed and signed in | Overnight mode |
 | Retry watchdog | Waits for a limit to reset, then continues [T] | Stops on spend limits and exhausted credits [D] | An environment variable | Overnight mode |
 | Scheduled tasks: `/loop` | None | Needs an open session | Nothing extra | Not used |
-| Scheduled tasks: desktop | Alternative to the reviver | App must be open and the computer awake [D] | Desktop app | Later option |
+| Scheduled tasks: desktop | Could run `overnight.sh check` | App must be open and the computer awake [D] | Desktop app | Later option |
 | Scheduled tasks: cloud | None | Research preview, fresh clone, rejected at the usage limit [D] | Paid plan | Not used |
 | Cloud sessions | Runs with the computer off | Works on a copy of the repo; behaviour at a usage limit isn't documented in the pages read [U] | Paid plan, usually GitHub | Later option |
 | Remote Control | Check on or steer a run from a phone | Computer stays on; automatic waiting must be started by hand [D] | Subscription | Optional |
@@ -56,7 +56,7 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 | Permissions: auto mode | Default for unattended work | A classifier can still block a legitimate action | Supported model | Core |
 | CLI automation (`claude -p`) | Test harness; fallback host | Without the watchdog, exits at once on a limit [T] | CLI signed in | Testing |
 
-**Must be built:** the skill text, the state files, three hooks, the reviver, and the installer and tests around them.
+**Must be built:** the skill text, the state files, three hooks, two state scripts, and the tests around them.
 
 **Can't be done reliably:** predicting a limit before it hits (section 5), running while asleep, starting after a reboot before login, and bypassing any usage limit. The last is also out of scope by policy.
 
@@ -86,7 +86,7 @@ When something is blocked, Claude tries alternatives, then marks that item block
 Repeating a failed approach is the most expensive way to make no progress. There are two safeguards:
 
 - **Judgement, in the skill.** When an approach fails twice for the same reason, Claude stops repeating it, states what the failures have in common, and tries something different in kind. If that fails too, the item is marked blocked with what was tried, the evidence, and what would unblock it.
-- **A backstop, in the gate.** The Stop hook notes whether anything changed since it last kept Claude working: a commit, a project file, or a criterion's status. After 3 continuations in a row with no change, it lets the session stop and marks the run stalled.
+- **A backstop, in the gate.** The Stop hook notes whether anything changed since it last kept Claude working: a commit, a project file, or a criterion's status. After 3 continuations in a row with no change, or 10 without a criterion being closed, it lets the session stop and marks the run stalled [T].
 
 A stalled run is reported, not restarted.
 
@@ -116,10 +116,10 @@ Everything lives in `.persist/` inside the project.
 | File | Contents | Written by |
 |---|---|---|
 | `brief.md` | Goal, answers, constraints, decisions and reasons | Claude |
-| `criteria.json` | Each criterion, how it is checked, its status and evidence | Claude |
+| `criteria.md` | A checklist: each criterion, how it is checked, its status and evidence | Claude |
 | `now.md` | Current task, exact next action, open problems. Rewritten each time, not appended | Claude |
 | `installed.md` | What was installed, why, source, licence, how to remove it | Claude |
-| `run.json` | Session ID, mode, status, start time, deadline, failures | Hooks and reviver |
+| `run` | Session ID, mode, status, start time, deadline, failures, as `key=value` lines. Kept out of Git | Scripts and hooks |
 
 Git history is the record of completed work. Secrets are never written to any of these files.
 
@@ -129,9 +129,9 @@ Git history is the record of completed work. Secrets are never written to any of
 
 | Hook | Does | Safeguards |
 |---|---|---|
-| `Stop` | If criteria are open, tells Claude which ones and keeps it working [T] | Acts only on the session that owns the run. Allows stopping when the run is paused, blocked, done or waiting on background work. Claude Code ends the loop itself after 8 blocks in a row without a tool call [D] |
+| `Stop` | If criteria are open, tells Claude which ones and keeps it working [T] | Acts only on the session that owns the run. Allows stopping when the run is paused, blocked, done or waiting on a subagent [T]. A background shell command doesn't count, because it may be a dev server that never ends. Claude Code ends the loop itself after 8 blocks in a row without a tool call [D] |
 | `SessionStart` | On resume or compaction, points Claude to `.persist/` and gives the time and deadline | Short, and safe to repeat |
-| `StopFailure` | Records the failure type and time in `run.json` [T: the hook fires] | Record only |
+| `StopFailure` | Records the failure type and time in `run` [T] | Marks the run blocked only for problems a person must fix: login, account or billing |
 
 If the hooks can't run, the skill still works, but nothing enforces completion.
 
@@ -142,27 +142,23 @@ If the hooks can't run, the skill still works, but nothing enforces completion.
 | | Attached | Overnight (background) |
 |---|---|---|
 | Where | The session the user is in, terminal or desktop app | `claude --bg` with the retry watchdog on |
-| Setup | None. In the desktop app, tick **Auto-continue when limits reset** on the limit card | CLI installed and signed in once; reviver optional |
+| Setup | None. In the desktop app, tick **Auto-continue when limits reset** on the limit card | CLI installed and signed in once |
 | 5-hour limit | Waits and continues [D] | Waits and continues [T, simulated] |
 | Weekly limit | No automatic wait if the reset is over 24 hours away [D] | Waits [D] |
 | Repeated limits | The terminal stops after 3 automatic continuations [D] | No cap by default [D] |
 | Closing the app or terminal | Ends the wait [D] | No effect [D] |
-| Sleep over 30 minutes across the reset | Needs a key press [D] | Resumes on wake [U for a waiting request] |
-| Reboot | Stops | Stops; the reviver restarts it after login [U] |
+| Sleep over 30 minutes across the reset | Needs a key press [D] | Continues [T, with a suspended process; real sleep is U] |
+| Reboot | Stops | Stops; `overnight.sh check` continues it |
 
 Attached is the default because it needs no setup.
 
-### The reviver
+### Restarting a dead run
 
-A short script, run by the operating system at login and every few minutes while a run is active:
+`overnight.sh check` does nothing unless a background run is marked `running` and its process is really gone. It then resumes the same conversation, or starts a new session from `.persist/` if that fails. A lock prevents two checks at once. After 3 restarts with no change in the project, it marks the run stalled.
 
-1. If no run is marked `running`, exit.
-2. If its session is alive, exit. A lock prevents two copies of a run.
-3. Otherwise restart the session by ID in the background.
-4. If that session can't be resumed, start a new one from `.persist/`.
-5. After 3 restarts with no new commit or criterion, mark the run stalled and notify the user.
+**Running it automatically at login is deliberately not built yet.** That depends on the saved login being available to a job the system starts, which can only be tested once the CLI is installed and signed in. If that passes, the job would be a launchd agent on macOS, a systemd user timer on Linux, or a Task Scheduler entry on Windows, each a separate, explicit choice with one command to remove it.
 
-It uses launchd on macOS, a systemd user timer on Linux, and Task Scheduler on Windows. Installing it is a separate, explicit choice that shows exactly what will be added. One command removes it.
+Persist doesn't send notifications. A stalled or blocked run shows in `/persist status`.
 
 ### Response to each kind of interruption
 
@@ -170,12 +166,12 @@ It uses launchd on macOS, a systemd user timer on Linux, and Task Scheduler on W
 |---|---|---|
 | Context window full | Claude Code compacts; `SessionStart` fires | Re-read state, carry on |
 | Short rate limit or overload | 429 or 529 without a plan limit | Native retries |
-| Usage limit | Retry event with limit type and reset time [T] | Wait for the reset, then continue. Notify if it is over 24 hours away |
-| Spend limit or no credits | Billing error | Stop and notify. Never buy anything |
-| Login expired | `authentication_failed` [T] | Stop and notify. Only the user can sign in |
-| Process died | Run is `running` but its session is gone | Background service or reviver restarts it |
-| Shutdown or reboot | Same, after login | Reviver |
-| Network down | Connection errors | Native retries, then the reviver |
+| Usage limit | Retry event with limit type and reset time [T] | Wait for the reset, then continue |
+| Spend limit or no credits | Billing error | Mark blocked. Never buy anything |
+| Login expired | `authentication_failed` [T] | Mark blocked. Only the user can sign in |
+| Process died | Run is `running` but its session is gone | The background service restarts it, or `overnight.sh check` |
+| Shutdown or reboot | Same, after login | `overnight.sh check` |
+| Network down | Connection errors | Native retries, then `overnight.sh check` |
 | Project failure, such as failing tests | Ordinary tool output | Claude's job: diagnose, try alternatives, or mark blocked |
 
 ### Approaching a limit
@@ -226,7 +222,7 @@ Three layers enforce this:
 2. **Deny rules** for the "never" rows. Limits stated only in conversation can be lost in compaction [D], so the important ones are rules.
 3. **The operating system sandbox**, offered where supported (macOS, Linux, WSL2).
 
-Overnight runs must not hang on a permission prompt. For `claude -p`, `--permission-mode auto --permission-prompts none` is accepted [T] and denies instead of waiting [D]. The equivalent for background sessions is the first thing to verify in Phase 2 [U].
+Overnight runs must not hang on a permission prompt. The `denyInsteadOfPrompting` setting refuses the action and lets the run continue [T]. `--permission-prompts none` works only with `claude -p`; background sessions ignore it and hang [T]. Because prompts are refused, the state script has its own narrow allow rule, or a run could never mark itself done [T].
 
 ## 8. Keeping the harness light
 
@@ -255,7 +251,7 @@ Every piece of structure must have a stated reason and a test that would justify
 ### The audit tools
 
 - **`prompt-audit`: a direct fit.** It covers skills and agent configuration files. `/doctor prompt-audit` is the version for Claude Code instructions.
-- **`harness-audit`: a partial fit.** It is aimed at code that runs its own agent loop, and here Claude Code owns the loop. It is still useful for the hooks and reviver, especially its check that resume code is safe to repeat.
+- **`harness-audit`: a partial fit.** It is aimed at code that runs its own agent loop, and here Claude Code owns the loop. It is still useful for the hooks and scripts, especially its check that resume code is safe to repeat.
 
 Run both before each release and when a new model arrives. Both only propose changes; keep one only if the evals hold.
 
@@ -263,16 +259,13 @@ Run both before each release and when a new model arrives. Both only propose cha
 
 ```
 persist/
-  .claude-plugin/plugin.json       manifest, version, supported Claude Code range
-  .claude-plugin/marketplace.json  lets the repo be installed directly
+  .claude-plugin/                  plugin manifest, and a marketplace file so the repo installs directly
   skills/persist/
     SKILL.md                       short core instructions
-    references/                    discovery, installs, testing, recovery, design quality
-    scripts/                       state and status helper
-  hooks/hooks.json                 the three hooks
-  overnight/                       reviver and per-system installers (optional)
-  evals/                           plugin eval cases
-  tests/                           fake API server and fault tests
+    references/                    design quality, tools and installs, testing, overnight
+    scripts/                       persist.sh (state), overnight.sh (background runs), lib.sh
+  hooks/                           the three hooks
+  tests/                           unit tests, fake API server, real-session tests
   docs/  README  CHANGELOG  LICENSE  SECURITY  CONTRIBUTING
 ```
 
@@ -280,17 +273,17 @@ persist/
 - **Standard format.** `SKILL.md` uses only Agent Skills fields, so other compatible tools can load it. They get discovery, planning and state, without hooks or overnight mode.
 - **No fixed paths.** Files are found through `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}`, both confirmed to resolve [T].
 - **No top-level `bin/`**, because claude.ai and Cowork reject plugins that have one [D].
-- **Script language.** Python 3 standard library, with no packages. If Python is missing, hooks do nothing and the skill says so. Claude Code's newer in-process "mods" might remove this dependency; Phase 2 tests that [U].
+- **Script language.** POSIX `sh`, with no dependencies. Python was the first choice, but macOS's `python3` can open an install dialog and Windows often lacks it. Claude Code's in-process "mods" can't replace the hooks: they are skipped on Team, Enterprise and managed machines [D].
 
 ### What works where
 
 | Feature | Requirement | If missing |
 |---|---|---|
 | Core skill | Any Agent Skills tool | – |
-| Completion gate and reminders | Claude Code, Python 3 | Claude follows the instructions unenforced |
+| Completion gate and reminders | Claude Code; Git Bash on Windows | Claude follows the instructions unenforced |
 | Automatic continue, attached | Claude Code 2.1.234+, claude.ai subscription | User types "continue" |
 | Overnight runs | Signed-in CLI | Attached mode |
-| Restart after reboot | Reviver installed | User runs `/persist resume` |
+| Restart after reboot | Signed-in CLI | User runs `/persist resume` |
 
 API-key users have no plan windows to wait for, but every request is billed. The skill warns them and asks for a spending cap.
 
@@ -300,7 +293,7 @@ API-key users have no plan windows to wait for, but every request is billed. The
 2. **Manual copy** of `skills/persist/` into `~/.claude/skills/`: core skill only.
 3. **Anthropic's directory**, submitted from a paid account after the first stable release.
 
-**Install and uninstall** are each one command, documented together at the top of the README. Uninstalling removes everything Persist added outside projects, including any reviver job. A project's `.persist/` folder stays, because it belongs to the user.
+**Install and uninstall** are each one command, documented together at the top of the README. Uninstalling removes everything Persist added outside projects. A project's `.persist/` folder stays, because it belongs to the user.
 
 **A release needs** a complete README, a compatibility table listing only tested combinations, and a passing install, run and uninstall test in a clean configuration.
 
@@ -323,7 +316,7 @@ Each step ends with something that works by itself.
 | 0. Open questions | Tests for every [U] that affects the design | Each is confirmed, or the design is changed. Overnight mode uses only mechanisms that passed |
 | 1. Core skill | Discovery, plan, state files, finishing | A small project goes from idea to finished in one attached session |
 | 2. Hooks | Gate, reminder, failure record | Fault tests pass, and the gate never traps a paused or unrelated session |
-| 3. Overnight mode | Background launch, reviver, removal | A run survives a simulated limit, a kill and a reboot on macOS; Linux and Windows pass in CI or are labelled experimental |
+| 3. Overnight mode | Background launch, restart, stop | A run survives a simulated limit and a kill on macOS; Linux and Windows pass in CI or are labelled untested |
 | 4. Evaluation | Plugin compared with plain Claude Code; both audits | Better completion at an acceptable cost, or the failing piece is removed |
 | 5. Release | Docs, clean-machine install and removal, version 1.0 | A fresh configuration installs, runs and uninstalls cleanly |
 
@@ -331,13 +324,9 @@ Each step ends with something that works by itself.
 
 **Measured in evaluation:** criteria passed as judged independently, times the user had to step in, usage consumed, and time taken.
 
-### Open questions for step 0
+### Still open
 
-1. Can background sessions deny permission prompts instead of waiting?
-2. Does a waiting session continue correctly after the computer sleeps?
-3. Does the login stay available to a job started at login on each system?
-4. Does a real subscription limit behave like the simulated one?
-5. Can mods replace the Python hooks?
+Step 0's results are in `STATUS.md`. Two questions need the owner's signed-in CLI: whether the login is available to a job started at login, and whether a real subscription limit behaves like the simulated one.
 
 ## Sources
 

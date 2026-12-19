@@ -3,11 +3,13 @@
 usage: fake_api.py PORT LIMIT_SECONDS LOG STEPS_FILE
 For LIMIT_SECONDS every request gets a 5-hour usage limit error. After that the "model" plays
 STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn.
+A JSON object holds one list per conversation: the key is a word found in its messages, "" is for all others.
 """
 import http.server, json, sys, time
 
 port, limit, log = int(sys.argv[1]), float(sys.argv[2]), open(sys.argv[3], "a", buffering=1)
 steps, start = json.load(open(sys.argv[4])), time.time()
+steps = steps if isinstance(steps, dict) else {"": steps}
 reset = int(start + limit) + 1 if limit else 0
 
 
@@ -35,7 +37,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         messages, main = request.get("messages", []), any(t.get("name") == "Bash" for t in request.get("tools") or [])
         turn = sum(m["role"] == "assistant" for m in messages)
         entry = {"t": round(time.time() - start, 1), "main": main, "turn": turn, "last": json.dumps(messages[-1:])[-700:]}
-        if time.time() < reset:
+        if time.time() < reset and "HANDOFF" not in json.dumps(messages):
             log.write(json.dumps({**entry, "status": 429}) + "\n")
             unified = "anthropic-ratelimit-unified-"
             headers = {"content-type": "application/json", "retry-after": str(max(1, int(reset - time.time()))),
@@ -45,7 +47,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             error = {"type": "error", "error": {"type": "rate_limit_error", "message": "usage limit (fake)"}}
             return self.reply(429, json.dumps(error).encode(), headers)
         log.write(json.dumps({**entry, "status": 200}) + "\n")
-        command = steps[turn] if main and turn < len(steps) and "UNRELATED" not in json.dumps(messages) else None
+        play = next(v for k, v in sorted(steps.items(), reverse=True) if k in json.dumps(messages))
+        command = play[turn] if main and turn < len(play) else None
         if command:
             block = {"type": "tool_use", "id": f"toolu_{turn}", "name": "Bash", "input": {}}
             delta = {"type": "input_json_delta", "partial_json": json.dumps({"command": command, "description": "test step"})}

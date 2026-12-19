@@ -29,9 +29,12 @@ if [ "$same" -ge 3 ] || [ "$stuck" -ge 10 ]; then
 fi
 
 if [ "$open" -gt 0 ]; then
-  msg="$open criteria in .persist/criteria.md are still open. Continue with the most valuable one. If an approach has failed twice for the same reason, try a different kind of approach or mark the item [!] with what you tried. If you need the user, set the run to blocked or paused first."
+  msg="$open criteria in .persist/criteria.md are still open. Continue with the most valuable one. If you need the user, set the run to blocked or paused first."
 else
   msg="Every criterion is met or blocked, but the run is not finished. Complete the final check if you have not, then set the run to done and give the user the final report."
 fi
-[ "$same" -eq 0 ] || msg="$msg Nothing has changed since the last attempt."
+if printf '%s' "$input" | grep -qE '"type" *: *"(shell|monitor)"'; then
+  msg="$msg If you are only waiting for a background command, wait for it with a foreground command instead of ending your turn."
+fi
+[ "$same" -eq 0 ] || msg="$msg Nothing has changed since the last attempt, so try a different kind of approach, or mark the item [!] with what you tried."
 echo "{\"decision\":\"block\",\"reason\":\"$msg\"}"

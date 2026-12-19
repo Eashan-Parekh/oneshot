@@ -13,37 +13,46 @@ run() { (cd "$W" && env -i HOME="$D/home" CLAUDE_CONFIG_DIR="$D/cfg" PATH="$tmp/
 setup() { # name port limit steps-json
   name=$1 port=$2 EXTRA=; D="$tmp/$1"; W="$D/my project"; mkdir -p "$D/home" "$D/cfg" "$W/.claude" "$W/.persist"
   echo "{\"hasCompletedOnboarding\":true,\"customApiKeyResponses\":{\"approved\":[\"fake-key\"]},\"projects\":{\"$W\":{\"hasTrustDialogAccepted\":true}}}" > "$D/cfg/.claude.json"
-  echo '{"permissions":{"allow":["Bash(sh *)","Bash(touch *)","Bash(git rev-parse *)","Bash(git push *)"]}}' > "$W/.claude/settings.json"
+  echo '{"permissions":{"allow":["Bash(sh -c *)","Bash(git rev-parse *)","Bash(git push *)"]}}' > "$W/.claude/settings.json"
   printf -- '- [ ] one\n' > "$W/.persist/criteria.md"; (cd "$W"; git init -q; git config user.email t@t; git config user.name t; git add -A; git commit -qm start)
   echo "$4" > "$D/steps.json"; python3 "$repo/tests/fake_api.py" "$port" "$3" "$D/api.log" "$D/steps.json" & echo $! > "$D/api.pid"
   mkdir "$D/src"; (cd "$repo" && git ls-files -co --exclude-standard | tar -cf - -T -) | tar -xf - -C "$D/src"
   run claude plugin marketplace add "$D/src" >"$D/install.txt" 2>&1; run claude plugin install persist@persist >>"$D/install.txt" 2>&1
 }
+O() { printf 'sh "%s/src/skills/persist/scripts/overnight.sh"' "$tmp/$1"; }
 P() { printf 'sh "%s/src/skills/persist/scripts/persist.sh"' "$tmp/$1"; }
 S() { run sh "$D/src/skills/persist/scripts/persist.sh" "$@"; }
 night() { run sh "$D/src/skills/persist/scripts/overnight.sh" "$@"; }
 state() { sed -n "s/^$1=//p" "$W/.persist/run" 2>/dev/null; }
 until_() { i=0; while [ $i -lt "$1" ]; do eval "$2" && return 0; sleep 1; i=$((i+1)); done; return 1; }
 
-install_() { setup install $base 0 '[null]'
+install_() { setup install $base 0 "$(python3 -c 'import json,sys; print(json.dumps([sys.argv[1]+" status"]+[None]*9))' "$(P install)")"; S start >/dev/null
   check "installs and lists" 'run claude plugin list 2>&1 | grep -q "persist@persist"'
   run claude -p "/persist status" --output-format stream-json --verbose </dev/null >"$D/out" 2>&1
   check "/persist works without a prefix" 'grep -rqs "You own the outcome" "$D/cfg/projects"'
   check "skill path resolves" 'grep -rhs "You own the outcome" "$D/cfg/projects" | grep -qF "$D/src/skills/persist/scripts/persist.sh"'
+  check "state script needs no approval" 'grep "toolu_0" "$D/api.log" | grep -q "Status: *running"'
   run claude plugin uninstall persist@persist >/dev/null 2>&1; run claude plugin marketplace remove persist >/dev/null 2>&1
   check "uninstalls and leaves nothing enabled" '! run claude plugin list 2>&1 | grep -q "persist@persist" && ! grep -rqs "persist@persist\": *true" "$D/cfg/settings.json"'
   check "project notes survive uninstall" '[ -f "$W/.persist/criteria.md" ]'; }
+copy_() { setup copy $((base+5)) 0 '[null]'; S start >/dev/null; run claude plugin uninstall persist@persist >/dev/null 2>&1; K="$D/cfg/skills/persist"
+  mkdir -p "$D/cfg/skills"; cp -R "$D/src" "$K"; run claude -p "/persist status" </dev/null >/dev/null 2>&1
+  check "whole repository works from the skills folder" 'grep -rhs "You own the outcome" "$D/cfg/projects" | grep -qF "$K/skills/persist/scripts/persist.sh"'
+  check "its completion check runs" 'grep -q "still open" "$D/api.log"'
+  rm -rf "$K"; cp -R "$D/src/skills/persist" "$K"; run claude -p "/persist status" </dev/null >/dev/null 2>&1
+  check "skill folder works alone" 'grep -rhs "You own the outcome" "$D/cfg/projects" | grep -qF "$K/scripts/persist.sh"'; }
 finish_() { setup finish $((base+1)) 0 "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps([p+" resume", None, "sh -c \"echo \\\"- [x] one\\\" > .persist/criteria.md\"", p+" set done", None]))' "$(P finish)")"
   S start >/dev/null; run claude -p "go" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/out" 2>&1
   check "gate sends an early stop back to work" 'grep -q "still open" "$D/api.log"'; check "run ends once done" '[ "$(state status)" = done ]'; }
 stall_() { setup stall $((base+2)) 0 "$(python3 -c 'import json,sys; print(json.dumps([sys.argv[1]+" resume"]+[None]*30))' "$(P stall)")"
   S start >/dev/null; run claude -p "go" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/out" 2>&1
   check "unproductive loop is stopped" '[ "$(state status)" = stalled ]'; check "within 6 model turns" '[ "$(grep -c "\"main\": true" "$D/api.log")" -le 6 ]'; }
-night_() { setup night $((base+3)) 16 "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps([p+" resume", "sh -c \"git rev-parse --show-toplevel > where.txt\"", "git push origin main", "curl -s http://127.0.0.1:1/", "sh -c \"echo \\\"- [x] one\\\" > .persist/criteria.md\"", p+" set done", None]))' "$(P night)")"
-  run claude --bg "UNRELATED" >/dev/null 2>&1; S start >/dev/null; night start >"$D/start" 2>&1
-  check "starts in the background" 'grep -q "Running in the background" "$D/start"'
+night_() { setup night $((base+3)) 16 "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps({"UNRELATED": [], "HANDOFF": [sys.argv[2]+" start", None], "": [p+" resume", "sh -c \"git rev-parse --show-toplevel > where.txt\"", "git push origin main", "curl -s http://127.0.0.1:1/", "sh -c \"echo \\\"- [x] one\\\" > .persist/criteria.md\"", p+" set done", None]}))' "$(P night)" "$(O night)")"
+  run claude --bg "UNRELATED" >/dev/null 2>&1; S start >/dev/null; run claude -p "HANDOFF" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/start" 2>&1
+  check "starts from inside another Claude session" 'grep -q "Running in the background" "$D/start"'
   check "waits at the usage limit" 'sleep 2; grep -q "\"status\": 429" "$D/api.log" && [ "$(state status)" = running ]'
   check "finishes by itself after the reset" 'until_ 40 "[ \"\$(state status)\" = done ]"'
+  check "state script allowed by the narrow rule" 'grep "toolu_0" "$D/api.log" | grep -q "Status: *running"'
   check "works in the project folder" '[ "$(cat "$W/where.txt" 2>/dev/null)" = "$W" ]'
   check "push refused despite an allow rule" 'grep -q "git push origin main has been denied" "$D/api.log"'
   check "unapproved command refused, not left waiting" 'grep "toolu_3" "$D/api.log" | grep -q "requires approval"'
@@ -54,11 +63,12 @@ crash_() { setup crash $((base+4)) 24 "$(python3 -c 'import json,sys; p=sys.argv
   w=$(run claude agents --json --all | sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' | head -1); p=$w; kills=
   while [ "${p:-1}" -gt 1 ] && basename "$(ps -o comm= -p "$p")" | grep -q "^claude"; do kills="$kills $p"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
   kill -9 $kills; sleep 1; check "power cut really killed it ($(echo $kills | wc -w | tr -d ' ') processes)" '[ -n "$w" ] && ! kill -0 "$w" 2>/dev/null'
-  check "check restarts a dead run" 'night check > "$D/check" 2>&1; grep -q "^Restarted" "$D/check"'; check "new session recorded at once" '[ -n "$(state session)" ]'
+  check "check restarts a dead run" 'night check > "$D/check" 2>&1; grep -q "^Restarted" "$D/check"'; check "repeating the check does nothing" 'night check >/dev/null 2>&1; [ "$(state revivals)" = 1 ]'
+  check "new session recorded at once" '[ -n "$(state session)" ]'
   check "original conversation kept" 'until_ 10 "grep -qs \"You own the outcome\" \"$D\"/cfg/projects/*/$(state session).jsonl"'
   check "restarted run finishes" 'until_ 45 "[ \"\$(state status)\" = done ]"'
   check "only one session did the work" '[ -z "$(grep "\"main\": true" "$D/api.log" | grep "\"status\": 200" | grep -o "\"turn\": [0-9]*" | sort | uniq -d)" ]'; run claude daemon stop --any >/dev/null 2>&1; }
 
-for t in ${*:-install finish stall night crash}; do ( ${t}_ ) > "$tmp/$t.txt" 2>&1 & done; wait
+for t in ${*:-install copy finish stall night crash}; do ( ${t}_ ) > "$tmp/$t.txt" 2>&1 & done; wait
 cat "$tmp"/*.txt | grep -E '^(ok|FAIL)'; n=$(cat "$tmp"/*.txt | grep -c '^FAIL'); [ -z "$KEEP" ] || { rm -rf "$KEEP"; cp -R "$tmp" "$KEEP"; }
 echo "integration: $(cat "$tmp"/*.txt | grep -c '^ok') passed, $n failed"; [ "$n" = 0 ]

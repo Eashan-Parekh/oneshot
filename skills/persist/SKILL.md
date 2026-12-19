@@ -3,6 +3,7 @@ name: persist
 description: Takes a rough project idea through discovery, planning, building, testing and refinement to a finished result with minimal supervision, and resumes interrupted runs. Use only when the user runs /persist or explicitly asks for an autonomous, hands-off or overnight build of a whole project. Not for single edits, questions or ordinary coding tasks.
 license: MIT
 compatibility: Best in Claude Code on macOS or Linux, where hooks keep a run going. Other Agent Skills tools can follow the instructions without that enforcement. Needs git.
+allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/persist.sh" *)
 metadata:
   version: "0.1.0"
 ---
@@ -19,7 +20,7 @@ The request is: $ARGUMENTS
 - **`overnight`:** read `references/overnight.md`.
 - **Nothing:** if `.persist/run` exists, show its status and offer to resume. Otherwise ask for the idea.
 
-`persist.sh` is in `scripts/` beside this file (`${CLAUDE_SKILL_DIR}/scripts/persist.sh`). Run it with `sh`, from the folder this session started in.
+`persist.sh` is in `scripts/` beside this file. Run it from the folder this session started in, in this form so that it needs no approval: `sh "${CLAUDE_SKILL_DIR}/scripts/persist.sh" status`.
 
 ## Discovery
 
@@ -34,6 +35,8 @@ Do your own research into the skills, libraries and tools that would make this p
 The run lives in the folder this session started in. If that folder holds unrelated work, say so and ask the user to start in the right one.
 
 Finish with a short plan: what you will build, the main decisions, your assumptions, the tools you recommend, and what "done" will mean. Get one approval. It covers what the plan names, so you need not ask again for those things.
+
+Work without interruptions also needs a permission mode that doesn't ask about every step. If this session isn't in auto mode, suggest that the user switch to it before you start building.
 
 ## State
 
