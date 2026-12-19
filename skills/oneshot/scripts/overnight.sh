@@ -13,10 +13,10 @@ die() { echo "$1" >&2; exit 1; }
 settings() {
   deny='"Bash(sudo *)","Bash(npm publish *)"'; [ "$(run_get allow_push)" = yes ] || deny="$deny,\"Bash(git push *)\""
   # denyInsteadOfPrompting: a prompt would hang the session all night.
-  # bgIsolation none: work in the project folder, not a separate worktree.
+  # bgIsolation none: work in the project folder, not a separate worktree. baseRef head: parallel workers start from current work.
   # RETRY_WATCHDOG: wait for a usage limit to reset, then continue.
   # The allow rules cover only OneShot's own state script, or the run could never mark itself done.
-  printf '{"permissions":{"denyInsteadOfPrompting":true,"allow":["Bash(sh %s/oneshot.sh *)","Bash(sh \\"%s/oneshot.sh\\" *)"],"deny":[%s]},"worktree":{"bgIsolation":"none"},"env":{"CLAUDE_CODE_RETRY_WATCHDOG":"1"}}' "$here" "$here" "$deny"
+  printf '{"permissions":{"denyInsteadOfPrompting":true,"allow":["Bash(sh %s/oneshot.sh *)","Bash(sh \\"%s/oneshot.sh\\" *)"],"deny":[%s]},"worktree":{"bgIsolation":"none","baseRef":"head"},"env":{"CLAUDE_CODE_RETRY_WATCHDOG":"1"}}' "$here" "$here" "$deny"
 }
 agent_field() { # session-id field: value from `claude agents`, empty if absent
   "$claude" agents --json --all 2>/dev/null | awk -v id="$1" -v f="\"$2\"" 'BEGIN{RS="}"} index($0,"\"sessionId\": \"" id) && match($0, f ": *\"?[^\",\n]*") {v=substr($0,RSTART,RLENGTH); sub(/^[^:]*: *"?/,"",v); print v; exit}'

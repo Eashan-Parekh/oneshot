@@ -27,6 +27,16 @@ fingerprint() {
   ) | cksum | tr ' ' '-'
 }
 
+# Work by parallel builders that has not reached the project's current branch.
+unmerged() {
+  top=$(git -C "$P/.." rev-parse HEAD 2>/dev/null) || return 0
+  git -C "$P/.." worktree list --porcelain 2>/dev/null | sed -n 's/^worktree //p' | while IFS= read -r w; do
+    case $w in */.claude/worktrees/agent-*) ;; *) continue ;; esac
+    commits=$(git -C "$w" rev-list --count "$top..HEAD" 2>/dev/null); files=$(git -C "$w" status --porcelain 2>/dev/null | grep -c .)
+    [ "${commits:-0}" = 0 ] && [ "$files" = 0 ] || echo "Unmerged: ${commits:-0} commits and $files uncommitted files on $(git -C "$w" branch --show-current) in $w"
+  done
+}
+
 json_field() { # name: first string value of that field in the JSON held in $input
   printf '%s' "$input" | grep -o "\"$1\" *: *\"[^\"]*\"" | head -n 1 | sed 's/.*: *"\(.*\)"$/\1/'
 }

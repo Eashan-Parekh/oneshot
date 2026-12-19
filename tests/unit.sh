@@ -43,4 +43,16 @@ hook failure owner "" authentication_failed; ok "login failure blocks" '[ "$(st)
 new remind; ps_ start "Monday 9am" >/dev/null; ok "owner reminded" 'hook remind owner | grep -q "Deadline: Monday 9am"'; ok "others told to leave it" 'hook remind other | grep -q "another session"'
 mkdir -p sub/deep; W="$W/sub/deep"; ok "found from a subfolder" 'ps_ status | grep -q "2 open"'
 S=second; ps_ resume >/dev/null; ok "resume changes owner" 'grep -q "^session=second" .oneshot/run'
+
+new nogit; rm -rf .git; ok "start needs Git" '! ps_ start >/dev/null && [ ! -f .oneshot/run ]'
+S=owner; new split; ps_ start >/dev/null; ok "nothing unmerged at first" '! ps_ status | grep -q Unmerged'
+git worktree add -q -b mine ../mine; mkdir -p .claude/worktrees; for b in a b; do git worktree add -q -b "w-$b" ".claude/worktrees/agent-$b"; done
+ok "untouched copies not listed" '! ps_ status | grep -q Unmerged'
+(cd .claude/worktrees/agent-a && echo 1 > one.txt && git add . && git commit -qm one); echo 2 > .claude/worktrees/agent-b/two.txt; echo 3 > ../mine/three.txt
+ok "commits listed" 'ps_ status | grep -q "Unmerged: 1 commits and 0 uncommitted files on w-a in "'; ok "uncommitted files listed" 'ps_ status | grep -q "0 commits and 1 uncommitted files on w-b"'
+ok "the user's own worktrees left out" '! ps_ status | grep -q "on mine"'; ok "resumed session is told" 'hook remind owner | grep -q "Unmerged: 1 commits"'
+git add -A; ok "copies never get committed" '! git diff --cached --name-only | grep -q worktrees'
+git merge -q w-a 2>/dev/null; ok "merged work not listed" '! ps_ status | grep -q "on w-a"'
+printf -- '- [x] one\n' > .oneshot/criteria.md; ok "finishing warns about unmerged work" 'ps_ set done | grep -q "Unmerged.*w-b"'
+ps_ start >/dev/null; ok "ignore rule added once" '[ "$(grep -c worktrees .git/info/exclude)" = 1 ]'
 echo "unit: $pass passed, $fail failed"; [ "$fail" = 0 ]

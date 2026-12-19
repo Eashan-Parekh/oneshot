@@ -6,7 +6,7 @@ S=$(cd "$(dirname "$0")/../skills/oneshot/scripts" && pwd); . "$S/lib.sh"
 status=$(run_get status); [ "$status" != done ] || exit 0
 input=$(cat)
 if [ "$(json_field session_id)" = "$(run_get session)" ] && [ "$status" = running ]; then
-  echo "This session owns an active OneShot run. Before continuing, read .oneshot/now.md, .oneshot/criteria.md and .oneshot/brief.md; they are more reliable than a summary of the conversation."
+  echo "This session owns an active OneShot run. Before continuing, read .oneshot/now.md, .oneshot/criteria.md, .oneshot/brief.md and, if it exists, .oneshot/plan.md; they are more reliable than a summary of the conversation."
   echo "State script: sh \"$S/oneshot.sh\" status"
   CLAUDE_PROJECT_DIR=${CLAUDE_PROJECT_DIR:-.} sh "$S/oneshot.sh" status
 else
