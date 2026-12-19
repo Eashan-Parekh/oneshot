@@ -5,7 +5,8 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 ## Now
 
 - **Current step:** 4, evaluation. Everything that can be tested without a real model passes: 31 unit checks and 30 checks in real Claude Code sessions against a fake API.
-- **Next action:** a real trial. Install Persist on the owner's machine (needs their OK), run `/persist` on a small project in a new session, and judge the result. This is the first test of whether the instructions lead to good projects.
+- **Installed for the trial:** commit `5739ef3`, copied to the owner's Claude skills folder on 2026-12-18 with every file verified. Remove it by deleting that `persist` folder. Rehearsed: no commands, hooks or settings remain; Claude Code keeps two usage counters in `.claude.json` and the old transcripts.
+- **Next action:** trial 1, judged by `TRIALS.md`. Overnight tests wait until it has been evaluated.
 - **How to run the tests here:** `sh tests/unit.sh`, and `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`. `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
 
 ## Milestones
@@ -21,7 +22,7 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 
 ## Needs the owner
 
-- Permission to install Persist on this Mac for the real trial.
+- A project idea for trial 1, and answers to its discovery questions.
 - The CLI installed and signed in, for the overnight tests that remain.
 - A public name and repository address. Several projects are already called "claude-persist". `<owner>/<repo>` in the README is a placeholder.
 
