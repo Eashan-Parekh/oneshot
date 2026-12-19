@@ -1,14 +1,14 @@
 #!/bin/sh
-# Run state for a Persist project.
-#   persist.sh start [deadline text]   begin a run in the current folder
-#   persist.sh resume                  make this session the owner and continue
-#   persist.sh status                  state, time and open criteria
-#   persist.sh set <running|paused|blocked|done> [reason]
+# Run state for a OneShot project.
+#   oneshot.sh start [deadline text]   begin a run in the current folder
+#   oneshot.sh resume                  make this session the owner and continue
+#   oneshot.sh status                  state, time and open criteria
+#   oneshot.sh set <running|paused|blocked|done> [reason]
 set -u
 here=$(cd "$(dirname "$0")" && pwd); . "$here/lib.sh"
 
 find_root
-need_run() { [ -f "$P/run" ] || { echo "No Persist run in $root" >&2; exit 1; }; }
+need_run() { [ -f "$P/run" ] || { echo "No OneShot run in $root" >&2; exit 1; }; }
 own() { run_set session "${CLAUDE_CODE_SESSION_ID:-}"; rm -f "$P/gate"; }
 
 case ${1:-status} in

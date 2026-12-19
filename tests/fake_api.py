@@ -2,7 +2,8 @@
 
 usage: fake_api.py PORT LIMIT_SECONDS LOG STEPS_FILE
 For LIMIT_SECONDS every request gets a 5-hour usage limit error. After that the "model" plays
-STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn.
+STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn,
+and a list holds tool calls made together, each {"name": tool, "input": {...}}.
 A JSON object holds one list per conversation: the key is a word found in its messages, "" is for all others.
 """
 import http.server, json, sys, time
@@ -48,21 +49,22 @@ class Handler(http.server.BaseHTTPRequestHandler):
             return self.reply(429, json.dumps(error).encode(), headers)
         log.write(json.dumps({**entry, "status": 200}) + "\n")
         play = next(v for k, v in sorted(steps.items(), reverse=True) if k in json.dumps(messages))
-        command = play[turn] if main and turn < len(play) else None
-        if command:
-            block = {"type": "tool_use", "id": f"toolu_{turn}", "name": "Bash", "input": {}}
-            delta = {"type": "input_json_delta", "partial_json": json.dumps({"command": command, "description": "test step"})}
-            stop = "tool_use"
-        else:
-            block, delta, stop = {"type": "text", "text": ""}, {"type": "text_delta", "text": f"turn {turn} over"}, "end_turn"
+        step = play[turn] if main and turn < len(play) else None
+        calls = [{"name": "Bash", "input": {"command": step, "description": "test step"}}] if isinstance(step, str) else step or []
+        blocks = [({"type": "tool_use", "id": f"toolu_{turn}" + (f"_{i}" if i else ""), "name": c["name"], "input": {}},
+                   {"type": "input_json_delta", "partial_json": json.dumps(c["input"])}) for i, c in enumerate(calls)]
+        stop = "tool_use" if blocks else "end_turn"
+        blocks = blocks or [({"type": "text", "text": ""}, {"type": "text_delta", "text": f"turn {turn} over"})]
         message = {"id": f"msg_{time.time_ns()}", "type": "message", "role": "assistant", "model": request.get("model", "x"),
                    "content": [], "stop_reason": None, "stop_sequence": None, "usage": {"input_tokens": 10, "output_tokens": 1}}
         if not request.get("stream"):
             message.update(content=[{"type": "text", "text": "ok"}], stop_reason="end_turn")
             return self.reply(200, json.dumps(message).encode(), {"content-type": "application/json"})
-        events = [("message_start", {"message": message}), ("content_block_start", {"index": 0, "content_block": block}),
-                  ("content_block_delta", {"index": 0, "delta": delta}), ("content_block_stop", {"index": 0}),
-                  ("message_delta", {"delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": 5}}), ("message_stop", {})]
+        events = [("message_start", {"message": message})]
+        for i, (block, delta) in enumerate(blocks):
+            events += [("content_block_start", {"index": i, "content_block": block}), ("content_block_delta", {"index": i, "delta": delta}),
+                       ("content_block_stop", {"index": i})]
+        events += [("message_delta", {"delta": {"stop_reason": stop, "stop_sequence": None}, "usage": {"output_tokens": 5}}), ("message_stop", {})]
         body = "".join(f"event: {name}\ndata: {json.dumps({'type': name, **data})}\n\n" for name, data in events)
         self.reply(200, body.encode(), {"content-type": "text/event-stream"})
 

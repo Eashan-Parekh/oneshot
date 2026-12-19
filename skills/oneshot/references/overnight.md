@@ -2,7 +2,7 @@
 
 Moves an approved run into a Claude Code background session. It keeps going after the terminal closes and continues by itself when a usage limit resets.
 
-Finish discovery and have `.persist/` written first. Nobody will be there to answer questions.
+Finish discovery and have `.oneshot/` written first. Nobody will be there to answer questions.
 
 ## Tell the user first
 

@@ -1,9 +1,9 @@
 # Security
 
-## What Persist runs
+## What OneShot runs
 
-- Three hooks, all short shell scripts in `hooks/`. They act only in folders with a `.persist/run` file, write only inside `.persist/`, and make no network requests.
-- Two state scripts in `skills/persist/scripts/`. The overnight script also starts and stops Claude Code background sessions.
+- Three hooks, all short shell scripts in `hooks/`. They act only in folders with a `.oneshot/run` file, write only inside `.oneshot/`, and make no network requests.
+- Two state scripts in `skills/oneshot/scripts/`. The overnight script also starts and stops Claude Code background sessions.
 - It collects no data, stores no credentials and bundles no third-party code.
 
 ## What to keep in mind
@@ -12,7 +12,7 @@ An autonomous run executes code and installs packages with your permissions. The
 
 For stronger isolation, turn on [Claude Code's sandbox](https://code.claude.com/docs/en/sandboxing) or use a container or a separate user account. Don't run it in a folder holding production credentials. Review the result before deploying it.
 
-Opening someone else's project that contains a `.persist/` folder doesn't start anything: the run file is excluded from Git, and a run belongs to one session.
+Opening someone else's project that contains a `.oneshot/` folder doesn't start anything: the run file is excluded from Git, and a run belongs to one session.
 
 ## Reporting a problem
 

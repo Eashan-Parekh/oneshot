@@ -5,8 +5,8 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 ## Now
 
 - **Current step:** 4, evaluation. Trial 1 is a provisional pass: function, design and honesty were good when tested independently. Details are in `TRIALS.md`.
-- **Installed for the trial:** commit `5739ef3`, copied to the owner's Claude skills folder on 2026-12-18 with every file verified. Remove it by deleting that `persist` folder. Rehearsed: no commands, hooks or settings remain; Claude Code keeps two usage counters in `.claude.json` and the old transcripts.
-- **Next action:** the owner tries the trial 1 result with a real bank file and says whether they would use it. Then build the same idea without Persist, to see what Persist adds and whether it is worth its cost. That takes roughly half a Pro 5-hour window, so ask first. Overnight tests come after that, when the owner says so.
+- **Installed for the trial:** commit `5739ef3`, copied to the owner's Claude skills folder on 2026-12-18 with every file verified. Remove it by deleting that `oneshot` folder. Rehearsed: no commands, hooks or settings remain; Claude Code keeps two usage counters in `.claude.json` and the old transcripts.
+- **Next action:** the owner tries the trial 1 result with a real bank file and says whether they would use it. Then build the same idea without OneShot, to see what OneShot adds and whether it is worth its cost. That takes roughly half a Pro 5-hour window, so ask first. Overnight tests come after that, when the owner says so.
 - **How to run the tests here:** `sh tests/unit.sh`, and `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`. `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
 
 ## Milestones

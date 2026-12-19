@@ -1,8 +1,8 @@
 {
-  "name": "persist",
-  "description": "Persist: autonomous project development for Claude Code",
-  "owner": { "name": "Persist contributors" },
+  "name": "oneshot",
+  "description": "OneShot: autonomous project development for Claude Code",
+  "owner": { "name": "OneShot contributors" },
   "plugins": [
-    { "name": "persist", "source": "./", "description": "Turn a rough idea into a finished, tested project." }
+    { "name": "oneshot", "source": "./", "description": "Turn a rough idea into a finished, tested project." }
   ]
 }

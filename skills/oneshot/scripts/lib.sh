@@ -1,5 +1,5 @@
-# Shared helpers for Persist. Sourced, not run. POSIX sh only.
-# $P is the run's .persist directory; run state is one key=value per line.
+# Shared helpers for OneShot. Sourced, not run. POSIX sh only.
+# $P is the run's .oneshot directory; run state is one key=value per line.
 
 run_get() { sed -n "s/^$1=//p" "$P/run" 2>/dev/null | head -n 1; }
 
@@ -16,13 +16,13 @@ count() { # pattern: criteria lines matching it
 fingerprint() {
   (
     cd "$P/.." || exit 0
-    cat .persist/criteria.md 2>/dev/null
+    cat .oneshot/criteria.md 2>/dev/null
     if git rev-parse -q --verify HEAD >/dev/null 2>&1; then
       git rev-parse HEAD 2>/dev/null
-      git diff HEAD -- . ':(exclude).persist' 2>/dev/null
-      git ls-files -o --exclude-standard -- . ':(exclude).persist' 2>/dev/null | while IFS= read -r f; do ls -ln "$f" 2>/dev/null; done
+      git diff HEAD -- . ':(exclude).oneshot' 2>/dev/null
+      git ls-files -o --exclude-standard -- . ':(exclude).oneshot' 2>/dev/null | while IFS= read -r f; do ls -ln "$f" 2>/dev/null; done
     else
-      find . \( -name .persist -o -name node_modules \) -prune -o -type f -exec ls -ln {} + 2>/dev/null
+      find . \( -name .oneshot -o -name node_modules \) -prune -o -type f -exec ls -ln {} + 2>/dev/null
     fi
   ) | cksum | tr ' ' '-'
 }
@@ -35,12 +35,12 @@ elapsed() { # seconds -> "2h 5m"
   echo "$(( $1 / 3600 ))h $(( $1 % 3600 / 60 ))m"
 }
 
-find_root() { # project root: where Claude Code says, else the nearest folder with .persist, else here
+find_root() { # project root: where Claude Code says, else the nearest folder with .oneshot, else here
   root=${CLAUDE_PROJECT_DIR:-}
   if [ -z "$root" ]; then
     root=$PWD
-    while [ ! -d "$root/.persist" ] && [ "$root" != / ]; do root=$(dirname "$root"); done
-    [ -d "$root/.persist" ] || root=$PWD
+    while [ ! -d "$root/.oneshot" ] && [ "$root" != / ]; do root=$(dirname "$root"); done
+    [ -d "$root/.oneshot" ] || root=$PWD
   fi
-  P=$root/.persist
+  P=$root/.oneshot
 }

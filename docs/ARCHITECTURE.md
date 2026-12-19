@@ -1,8 +1,8 @@
-# Persist: architecture
+# OneShot: architecture
 
 Approved design, revised before Phase 2. `docs/STATUS.md` records what has actually been built and verified.
 
-Persist is a Claude Code plugin that takes a rough idea, asks the questions that matter, and then builds, tests and finishes the project without being prompted at each step. The user types `/persist <idea>`.
+OneShot is a Claude Code plugin that takes a rough idea, asks the questions that matter, and then builds, tests and finishes the project without being prompted at each step. The user types `/oneshot <idea>`.
 
 Each claim about Claude Code is marked by how it was checked, against version 2.1.353 on macOS:
 
@@ -35,7 +35,7 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 
 | Capability | Use here | Main limits | Needs | Verdict |
 |---|---|---|---|---|
-| Skills | The `/persist` entry point and instructions | Only the first 5,000 tokens are restored after compaction [D] | Nothing extra | Core |
+| Skills | The `/oneshot` entry point and instructions | Only the first 5,000 tokens are restored after compaction [D] | Nothing extra | Core |
 | Custom commands | None; skills replace them | Same as skills | Nothing extra | Not used |
 | Subagents | Claude's choice, for large reads and the final review | Each starts without context and uses more quota | Nothing extra | Optional, never required |
 | Agent teams | None | Experimental, off by default, known problems with resuming [D] | Opt-in variable | Not used |
@@ -111,7 +111,7 @@ If no browser is available, the criterion stays open or is marked blocked. It is
 
 ## 4. State files
 
-Everything lives in `.persist/` inside the project.
+Everything lives in `.oneshot/` inside the project.
 
 | File | Contents | Written by |
 |---|---|---|
@@ -130,7 +130,7 @@ Git history is the record of completed work. Secrets are never written to any of
 | Hook | Does | Safeguards |
 |---|---|---|
 | `Stop` | If criteria are open, tells Claude which ones and keeps it working [T] | Acts only on the session that owns the run. Allows stopping when the run is paused, blocked, done or waiting on a subagent [T]. A background shell command doesn't count, because it may be a dev server that never ends. Claude Code ends the loop itself after 8 blocks in a row without a tool call [D] |
-| `SessionStart` | On resume or compaction, points Claude to `.persist/` and gives the time and deadline | Short, and safe to repeat |
+| `SessionStart` | On resume or compaction, points Claude to `.oneshot/` and gives the time and deadline | Short, and safe to repeat |
 | `StopFailure` | Records the failure type and time in `run` [T] | Marks the run blocked only for problems a person must fix: login, account or billing |
 
 If the hooks can't run, the skill still works, but nothing enforces completion.
@@ -154,11 +154,11 @@ Attached is the default because it needs no setup.
 
 ### Restarting a dead run
 
-`overnight.sh check` does nothing unless a background run is marked `running` and its process is really gone. It then resumes the same conversation, or starts a new session from `.persist/` if that fails. A lock prevents two checks at once. After 3 restarts with no change in the project, it marks the run stalled.
+`overnight.sh check` does nothing unless a background run is marked `running` and its process is really gone. It then resumes the same conversation, or starts a new session from `.oneshot/` if that fails. A lock prevents two checks at once. After 3 restarts with no change in the project, it marks the run stalled.
 
 **Running it automatically at login is deliberately not built yet.** That depends on the saved login being available to a job the system starts, which can only be tested once the CLI is installed and signed in. If that passes, the job would be a launchd agent on macOS, a systemd user timer on Linux, or a Task Scheduler entry on Windows, each a separate, explicit choice with one command to remove it.
 
-Persist doesn't send notifications. A stalled or blocked run shows in `/persist status`.
+OneShot doesn't send notifications. A stalled or blocked run shows in `/oneshot status`.
 
 ### Response to each kind of interruption
 
@@ -218,7 +218,7 @@ Order of preference: already installed, then official, then reputable open sourc
 
 Three layers enforce this:
 
-1. **Auto mode**, where a separate classifier reviews risky actions. Persist never uses `bypassPermissions` on a normal machine.
+1. **Auto mode**, where a separate classifier reviews risky actions. OneShot never uses `bypassPermissions` on a normal machine.
 2. **Deny rules** for the "never" rows. Limits stated only in conversation can be lost in compaction [D], so the important ones are rules.
 3. **The operating system sandbox**, offered where supported (macOS, Linux, WSL2).
 
@@ -258,18 +258,18 @@ Run both before each release and when a new model arrives. Both only propose cha
 ## 9. Packaging
 
 ```
-persist/
+oneshot/
   .claude-plugin/                  plugin manifest, and a marketplace file so the repo installs directly
-  skills/persist/
+  skills/oneshot/
     SKILL.md                       short core instructions
     references/                    design quality, tools and installs, testing, overnight
-    scripts/                       persist.sh (state), overnight.sh (background runs), lib.sh
+    scripts/                       oneshot.sh (state), overnight.sh (background runs), lib.sh
   hooks/                           the three hooks
   tests/                           unit tests, fake API server, real-session tests
   docs/  README  CHANGELOG  LICENSE  SECURITY  CONTRIBUTING
 ```
 
-- **Command name.** In a plugin the full name is `/persist:persist`. Plain `/persist` also works unless another command has that name [T].
+- **Command name.** In a plugin the full name is `/oneshot:oneshot`. Plain `/oneshot` also works unless another command has that name [T].
 - **Standard format.** `SKILL.md` uses only Agent Skills fields, so other compatible tools can load it. They get discovery, planning and state, without hooks or overnight mode.
 - **No fixed paths.** Files are found through `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}`, both confirmed to resolve [T].
 - **No top-level `bin/`**, because claude.ai and Cowork reject plugins that have one [D].
@@ -283,17 +283,17 @@ persist/
 | Completion gate and reminders | Claude Code; Git Bash on Windows | Claude follows the instructions unenforced |
 | Automatic continue, attached | Claude Code 2.1.234+, claude.ai subscription | User types "continue" |
 | Overnight runs | Signed-in CLI | Attached mode |
-| Restart after reboot | Signed-in CLI | User runs `/persist resume` |
+| Restart after reboot | Signed-in CLI | User runs `/oneshot resume` |
 
 API-key users have no plan windows to wait for, but every request is billed. The skill warns them and asks for a spending cap.
 
 ### Distribution
 
-1. **GitHub repository as its own marketplace** (primary): `claude plugin install persist --marketplace <owner>/<repo>`. Needs 2.1.292 or later; older versions add the marketplace first.
-2. **Manual copy** of `skills/persist/` into `~/.claude/skills/`: core skill only.
+1. **GitHub repository as its own marketplace** (primary): `claude plugin install oneshot --marketplace <owner>/<repo>`. Needs 2.1.292 or later; older versions add the marketplace first.
+2. **Manual copy** of `skills/oneshot/` into `~/.claude/skills/`: core skill only.
 3. **Anthropic's directory**, submitted from a paid account after the first stable release.
 
-**Install and uninstall** are each one command, documented together at the top of the README. Uninstalling removes everything Persist added outside projects. A project's `.persist/` folder stays, because it belongs to the user.
+**Install and uninstall** are each one command, documented together at the top of the README. Uninstalling removes everything OneShot added outside projects. A project's `.oneshot/` folder stays, because it belongs to the user.
 
 **A release needs** a complete README, a compatibility table listing only tested combinations, and a passing install, run and uninstall test in a clean configuration.
 

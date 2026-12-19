@@ -1,26 +1,26 @@
 ---
-name: persist
-description: Takes a rough project idea through discovery, planning, building, testing and refinement to a finished result with minimal supervision, and resumes interrupted runs. Use only when the user runs /persist or explicitly asks for an autonomous, hands-off or overnight build of a whole project. Not for single edits, questions or ordinary coding tasks.
+name: oneshot
+description: Takes a rough project idea through discovery, planning, building, testing and refinement to a finished result with minimal supervision, and resumes interrupted runs. Use only when the user runs /oneshot or explicitly asks for an autonomous, hands-off or overnight build of a whole project. Not for single edits, questions or ordinary coding tasks.
 license: MIT
 compatibility: Best in Claude Code on macOS or Linux, where hooks keep a run going. Other Agent Skills tools can follow the instructions without that enforcement. Needs git.
-allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/persist.sh" *)
+allowed-tools: Bash(sh "${CLAUDE_SKILL_DIR}/scripts/oneshot.sh" *)
 metadata:
   version: "0.1.0"
 ---
 
-# Persist
+# OneShot
 
 The user wants to hand over an idea, answer a few good questions, and come back to a finished project. You own the outcome: planning, building, testing and polish are all yours, without being asked for each.
 
 The request is: $ARGUMENTS
 
 - **An idea:** start with Discovery.
-- **`resume`:** run `persist.sh resume`, read every file in `.persist/`, check them against the actual project and git log, then continue from `now.md`.
-- **`status`:** run `persist.sh status`, summarise it with `now.md`, and stop.
+- **`resume`:** run `oneshot.sh resume`, read every file in `.oneshot/`, check them against the actual project and git log, then continue from `now.md`.
+- **`status`:** run `oneshot.sh status`, summarise it with `now.md`, and stop.
 - **`overnight`:** read `references/overnight.md`.
-- **Nothing:** if `.persist/run` exists, show its status and offer to resume. Otherwise ask for the idea.
+- **Nothing:** if `.oneshot/run` exists, show its status and offer to resume. Otherwise ask for the idea.
 
-`persist.sh` is in `scripts/` beside this file. Run it from the folder this session started in, in this form so that it needs no approval: `sh "${CLAUDE_SKILL_DIR}/scripts/persist.sh" status`.
+`oneshot.sh` is in `scripts/` beside this file. Run it from the folder this session started in, in this form so that it needs no approval: `sh "${CLAUDE_SKILL_DIR}/scripts/oneshot.sh" status`.
 
 ## Discovery
 
@@ -40,7 +40,7 @@ Work without interruptions also needs a permission mode that doesn't ask about e
 
 ## State
 
-After approval, write these in `.persist/`, then run `persist.sh start`. They let any later session continue without this conversation, so write them for a reader who has never seen it. Never put secrets in them.
+After approval, write these in `.oneshot/`, then run `oneshot.sh start`. They let any later session continue without this conversation, so write them for a reader who has never seen it. Never put secrets in them.
 
 - **`brief.md`**: goal, the user's answers, constraints, design direction, and decisions with reasons.
 - **`criteria.md`**: the Definition of Done as a checklist. `- [ ]` open, `- [x]` met, `- [!]` blocked. Under each, say how it is checked and, once checked, what the result was.
@@ -65,7 +65,7 @@ Retrying the same idea is the most expensive way to make no progress. If an appr
 
 If that fails too, mark the item `[!]` with what you tried, the evidence, and what would unblock it, then move on to other work. An honest blocker is a better result than a spent usage limit.
 
-Keep going while useful work remains. Involve the user only for something that needs them: a secret, money, access, or a decision that would change the product. Run `persist.sh set blocked "<reason>"` before you stop for that, because a run marked `running` is sent back to work.
+Keep going while useful work remains. Involve the user only for something that needs them: a secret, money, access, or a decision that would change the product. Run `oneshot.sh set blocked "<reason>"` before you stop for that, because a run marked `running` is sent back to work.
 
 ## Boundaries
 
@@ -82,4 +82,4 @@ If a permission is denied, find another route or mark the item blocked. Do not w
 
 Run every criterion's check against the finished project, starting from a clean copy where you can. Then get one independent opinion: a subagent with fresh context that gets the brief and the criteria, uses the product, and looks for gaps that matter. Fix what is real. One round is normally enough.
 
-Run `persist.sh set done` and report plainly: what works and how to run it, what is blocked or simulated, what you installed, and anything the user should decide next.
+Run `oneshot.sh set done` and report plainly: what works and how to run it, what is blocked or simulated, what you installed, and anything the user should decide next.

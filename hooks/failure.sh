@@ -1,8 +1,8 @@
 #!/bin/sh
 # StopFailure hook: records why a turn ended, so the user and the overnight script can see it.
-P=${CLAUDE_PROJECT_DIR:-.}/.persist
+P=${CLAUDE_PROJECT_DIR:-.}/.oneshot
 [ -f "$P/run" ] || exit 0
-. "$(dirname "$0")/../skills/persist/scripts/lib.sh"
+. "$(dirname "$0")/../skills/oneshot/scripts/lib.sh"
 input=$(cat); [ "$(json_field session_id)" = "$(run_get session)" ] || exit 0
 kind=$(json_field error)
 run_set last_failure "${kind:-unknown} at $(date '+%Y-%m-%d %H:%M')"

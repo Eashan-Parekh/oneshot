@@ -1,9 +1,9 @@
 #!/bin/sh
 # Stop hook: keeps the session that owns an active run working while criteria are open,
 # and ends the run when continuing has stopped achieving anything.
-P=${CLAUDE_PROJECT_DIR:-.}/.persist
+P=${CLAUDE_PROJECT_DIR:-.}/.oneshot
 [ -f "$P/run" ] || exit 0
-. "$(dirname "$0")/../skills/persist/scripts/lib.sh"
+. "$(dirname "$0")/../skills/oneshot/scripts/lib.sh"
 [ "$(run_get status)" = running ] || exit 0
 
 input=$(cat); sid=$(json_field session_id); owner=$(run_get session)
@@ -24,12 +24,12 @@ echo "$same $stuck $fp $open" > "$P/gate"
 if [ "$same" -ge 3 ] || [ "$stuck" -ge 10 ]; then
   if [ "$same" -ge 3 ]; then why="nothing changed in the last $same attempts"; else why="no criterion was closed in the last $stuck attempts"; fi
   run_set status stalled; run_set reason "$why"
-  echo "{\"systemMessage\":\"Persist stopped this run: $why. $open criteria are still open. See .persist/now.md, then use /persist resume.\"}"
+  echo "{\"systemMessage\":\"OneShot stopped this run: $why. $open criteria are still open. See .oneshot/now.md, then use /oneshot resume.\"}"
   exit 0
 fi
 
 if [ "$open" -gt 0 ]; then
-  msg="$open criteria in .persist/criteria.md are still open. Continue with the most valuable one. If you need the user, set the run to blocked or paused first."
+  msg="$open criteria in .oneshot/criteria.md are still open. Continue with the most valuable one. If you need the user, set the run to blocked or paused first."
 else
   msg="Every criterion is met or blocked, but the run is not finished. Complete the final check if you have not, then set the run to done and give the user the final report."
 fi
