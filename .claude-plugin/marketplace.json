@@ -1,0 +1,8 @@
+{
+  "name": "persist",
+  "description": "Persist: autonomous project development for Claude Code",
+  "owner": { "name": "Persist contributors" },
+  "plugins": [
+    { "name": "persist", "source": "./", "description": "Turn a rough idea into a finished, tested project." }
+  ]
+}
