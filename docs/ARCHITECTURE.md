@@ -2,7 +2,7 @@
 
 Approved design, revised before Phase 2. `docs/STATUS.md` records what has actually been built and verified.
 
-OneShot is a Claude Code plugin that takes a rough idea, asks the questions that matter, and then builds, tests and finishes the project without being prompted at each step. The user types `/oneshot <idea>`.
+OneShot is a Claude Code plugin that takes a rough idea or a large task, asks the questions that matter, and then builds, tests and finishes it without being prompted at each step. The user types `/oneshot <idea>`. It was called Persist until December 2026.
 
 Each claim about Claude Code is marked by how it was checked, against version 2.1.353 on macOS:
 
@@ -12,7 +12,7 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 
 ## 1. Summary of the design
 
-1. **One long session does the work.** Claude Code already compacts context, retries errors and resumes sessions. We don't rebuild any of that.
+1. **One long session leads the work.** Claude Code already compacts context, retries errors and resumes sessions. We don't rebuild any of that. On larger projects the lead gives independent parts to subagents that build at the same time.
 2. **Project state lives in files**, so any session can pick up the work, including one that has never seen the conversation.
 3. **A completion gate** (a Stop hook) keeps Claude working while agreed criteria are still open.
 4. **Claude Code's own retry watchdog and background service** carry a run across usage limits.
@@ -37,7 +37,7 @@ Each claim about Claude Code is marked by how it was checked, against version 2.
 |---|---|---|---|---|
 | Skills | The `/oneshot` entry point and instructions | Only the first 5,000 tokens are restored after compaction [D] | Nothing extra | Core |
 | Custom commands | None; skills replace them | Same as skills | Nothing extra | Not used |
-| Subagents | Claude's choice, for large reads and the final review | Each starts without context and uses more quota | Nothing extra | Optional, never required |
+| Subagents | Parallel building of independent parts, large reads, the final review | Each starts without context and uses more quota | Nothing extra | Core for larger projects, unused for small ones |
 | Agent teams | None | Experimental, off by default, known problems with resuming [D] | Opt-in variable | Not used |
 | Dynamic workflows | Claude's choice for very wide tasks | Heavy usage; Pro users must turn it on [D] | Paid plan or API | Optional |
 | Hooks | Completion gate, state reminder, failure record | Can't restart a process that has died | Trusted folder | Core |
@@ -77,7 +77,22 @@ It ends with a short plan: what will be built, the main decisions, the assumptio
 
 ### Building
 
-Claude writes the plan and criteria to disk, then works through them in whatever order it judges best. It commits each time a criterion is met. Routine technical decisions are made and recorded, not asked.
+Claude writes the plan and criteria to disk, then works through them in whatever order it judges best. It commits each time something works. Routine technical decisions are made and recorded, not asked.
+
+### Parallel building
+
+The owner asked for speed over economy, so parallel building is the default wherever a project divides into at least two sizeable, independent parts. `references/parallel.md` holds the method: the lead builds the shared foundation alone, divides by feature with one owner per file, starts the builders together, then merges and connects one part at a time.
+
+| Finding | Consequence |
+|---|---|
+| Subagents started in one message run at the same time, each in its own worktree and branch [T] | No extra machinery is needed |
+| On some plans the subagent tool tells Claude not to use it unless the user asks | The skill states that running OneShot is that request |
+| A worktree starts from the remote's default branch, not from current work, unless `worktree.baseRef` is `head` [T] | Builders first fast-forward to the commit they are given. Overnight runs also set `baseRef` |
+| The copies live in `.claude/worktrees/` and show up as untracked files [T] | Starting a run excludes that folder, so `git add -A` can't commit them |
+| A builder's commits stay on its branch if it dies | `oneshot.sh status` lists unmerged copies, and the reminder after a resume or compaction shows them |
+| Overnight, builders wait through a usage limit and then finish [T, simulated] | Nothing extra needed. In an open session, a builder that hits a limit ends with an error [D], and the lead continues from its branch |
+
+Dynamic workflows were considered as the engine. They scale further, but on Pro the user must switch them on first, and building connected parts needs judgement between steps. Agent teams are experimental and off by default.
 
 When something is blocked, Claude tries alternatives, then marks that item blocked and carries on with the rest. A run ends early only when everything left is blocked.
 
@@ -104,8 +119,8 @@ If no browser is available, the criterion stays open or is marked blocked. It is
 
 ### Finishing
 
-1. Claude runs the checks for every criterion against the finished project.
-2. One independent reviewer, with fresh context, uses the product and compares it with the brief.
+1. Claude compares the product with the original request, looks for placeholders and unreachable features, and runs the checks for every criterion.
+2. An independent reviewer with fresh context uses the product and compares it with the brief. Large products get several, one per area.
 3. Real gaps go back to Claude once. There is no fixed number of polish rounds.
 4. The final report says what works, what doesn't, what was installed, and how to run it.
 
@@ -117,6 +132,7 @@ Everything lives in `.oneshot/` inside the project.
 |---|---|---|
 | `brief.md` | Goal, answers, constraints, decisions and reasons | Claude |
 | `criteria.md` | A checklist: each criterion, how it is checked, its status and evidence | Claude |
+| `plan.md` | Larger projects only: the parts, what each owns and needs, and its state | Claude |
 | `now.md` | Current task, exact next action, open problems. Rewritten each time, not appended | Claude |
 | `installed.md` | What was installed, why, source, licence, how to remove it | Claude |
 | `run` | Session ID, mode, status, start time, deadline, failures, as `key=value` lines. Kept out of Git | Scripts and hooks |
@@ -231,7 +247,7 @@ This follows Anthropic's [Unhobbling Agent Harnesses](https://claude.dev/blog/un
 | Habit | Effect on cost per ticket |
 |---|---|
 | Reviewer on every tool call | +89%, no accuracy gain |
-| Mandatory delegation | +55% |
+| Mandatory delegation | +55%. Parallel building accepts this kind of cost for speed, only where a project really divides |
 | Repeated verification rituals | +23%, no accuracy gain |
 | "Be extra careful" wording | +11% |
 
@@ -247,6 +263,7 @@ Every piece of structure must have a stated reason and a test that would justify
 | Final independent review | Claude grades its own criteria | It stops finding real gaps |
 | Reviver | No native restart after a reboot | Claude Code adds one |
 | Testing targets | Past over-testing | Claude paces itself well without them |
+| Parallel method | Parts that don't fit together, stale copies | Claude divides and merges as well without it |
 
 ### The audit tools
 
@@ -262,7 +279,7 @@ oneshot/
   .claude-plugin/                  plugin manifest, and a marketplace file so the repo installs directly
   skills/oneshot/
     SKILL.md                       short core instructions
-    references/                    design quality, tools and installs, testing, overnight
+    references/                    design quality, parallel work, tools and installs, testing, overnight
     scripts/                       oneshot.sh (state), overnight.sh (background runs), lib.sh
   hooks/                           the three hooks
   tests/                           unit tests, fake API server, real-session tests
@@ -305,7 +322,7 @@ API-key users have no plan windows to wait for, but every request is billed. The
 - Ralph Loop, in Anthropic's official marketplace: a Stop-hook loop, with no limit handling described.
 - [TaskWake](https://github.com/Mira190/TaskWake) (no recognised licence): wakes sessions after resets.
 
-None appears to combine discovery, criteria, recovery and final review, though their code wasn't reviewed. We reuse none of it. Several small projects are already called "claude-persist", so the public name needs a decision.
+None appears to combine discovery, criteria, recovery and final review, though their code wasn't reviewed. We reuse none of it. The owner chose the name OneShot. Other skills use the same name (for example in the Soleur, Catalyst and aiblueprint collections), so a public listing needs something that tells them apart.
 
 ## 10. Phase 2 plan
 

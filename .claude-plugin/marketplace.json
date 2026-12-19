@@ -3,6 +3,6 @@
   "description": "OneShot: autonomous project development for Claude Code",
   "owner": { "name": "OneShot contributors" },
   "plugins": [
-    { "name": "oneshot", "source": "./", "description": "Turn a rough idea into a finished, tested project." }
+    { "name": "oneshot", "source": "./", "description": "Take a whole project or a large task from one request to a finished, tested result." }
   ]
 }

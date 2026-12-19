@@ -1,8 +1,8 @@
 {
   "name": "oneshot",
   "version": "0.1.0",
-  "description": "Turn a rough idea into a finished, tested project. Asks the questions that matter, then plans, builds and verifies on its own, across context limits and usage limits.",
+  "description": "Take a whole project or a large task from one request to a finished, tested result. Plans, builds independent parts in parallel and verifies on its own, across context limits and usage limits.",
   "author": { "name": "OneShot contributors" },
   "license": "MIT",
-  "keywords": ["autonomous", "long-running", "project", "resume", "overnight"]
+  "keywords": ["autonomous", "parallel", "subagents", "long-running", "project", "resume", "overnight"]
 }

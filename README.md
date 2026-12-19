@@ -1,6 +1,6 @@
 # OneShot
 
-A Claude Code plugin that turns a rough idea into a finished, tested project. You describe what you want, answer a few questions and approve a short plan. Claude then builds, tests and refines it without needing a prompt at every step.
+A Claude Code plugin that takes a whole project, or a large task in an existing one, from a single request to a finished, tested result. You describe what you want, answer a few questions and approve a short plan. Claude then builds, tests and refines it without needing a prompt at every step, and builds independent parts at the same time to finish sooner.
 
 ```
 /oneshot a web app that organises my assignments and builds a study plan
@@ -31,20 +31,26 @@ This removes everything OneShot added outside your projects. Each project keeps 
 
 ## What happens in a run
 
-1. **Discovery.** Claude asks only what changes the result, recommends useful tools, and agrees with you what "done" means.
-2. **Building.** It works through that list, committing as it goes. If it tries to stop early, a check sends it back to the open items.
+1. **Discovery.** Claude asks only what changes the result, recommends useful tools, and agrees with you what "done" means. Say "don't ask me anything" to skip this; it then picks sensible defaults and records them.
+2. **Building.** It works through that list, committing as it goes. Larger projects are divided between several builders (see below). If it tries to stop early, a check sends it back to the open items.
 3. **Finishing.** It tests the whole project, gets one independent review, fixes what is real, and reports honestly what works and what doesn't.
 
 Projects with an interface are also used in a real browser, reviewed from screenshots at phone, tablet and desktop sizes, and refined.
 
 | Command | Does |
 |---|---|
-| `/oneshot <idea>` | Starts a project |
+| `/oneshot <idea or task>` | Starts a project, or a large task in the current one |
 | `/oneshot status` | Shows progress |
 | `/oneshot resume` | Continues an interrupted run |
 | `/oneshot overnight` | Moves the run to the background |
 
 If another command is already called `oneshot`, use `/oneshot:oneshot`.
+
+## Building in parallel
+
+On a project with parts that don't depend on each other, Claude first builds the foundation they share. Then it starts several subagents at once. Each one builds a part in its own copy of the repository, and Claude merges, connects and tests the parts one by one.
+
+This finishes sooner but uses more of your plan. If the limit runs out, everything waits for the reset, so on a smaller plan a big project can end up no faster. To save usage, say so in your request, for example "one step at a time, save usage". Small projects are never divided.
 
 ## Usage limits
 

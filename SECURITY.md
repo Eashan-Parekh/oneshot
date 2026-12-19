@@ -3,7 +3,7 @@
 ## What OneShot runs
 
 - Three hooks, all short shell scripts in `hooks/`. They act only in folders with a `.oneshot/run` file, write only inside `.oneshot/`, and make no network requests.
-- Two state scripts in `skills/oneshot/scripts/`. The overnight script also starts and stops Claude Code background sessions.
+- Two state scripts in `skills/oneshot/scripts/`. Starting a run also adds one line to the project's `.git/info/exclude`, so that builders' working copies are never committed. The overnight script also starts and stops Claude Code background sessions.
 - It collects no data, stores no credentials and bundles no third-party code.
 
 ## What to keep in mind
