@@ -13,19 +13,21 @@ Write `.oneshot/plan.md`, a table of the pieces: what each one does, the criteri
 - **Cut by feature, not by layer.** Each piece should be something you can use and check by itself.
 - **One owner per file.** Files that every piece would touch, such as routes, schema, navigation and the dependency list, stay with you. Prepare the entry points in the foundation, or connect the pieces as you merge them.
 - **Work in rounds.** A piece can start once everything it needs is merged.
-- **Keep pieces sizeable**, at least ten minutes of work each. Run as many at once as are truly independent, usually two to five.
+- **Keep pieces large.** Every builder has to read the foundation first, so combine related parts until there are about as many pieces as the level allows builders at once. More builders than independent pieces gains nothing.
 
 ## 3. Brief the builders
 
-Commit first, because a builder's copy holds only committed files. Then start the round's builders together, in one message and in the background, each with `isolation: "worktree"`. A builder knows only what you tell it, so include:
+Put what every builder needs to know in `.oneshot/builders.md`: what the product is, how to run it, the conventions to follow, and the few files worth reading first. Keep it to about a page. Commit it with everything else, because a builder's copy holds only committed files.
 
-- What the product is, what this piece must do, its criteria word for word, and which files to read first.
+Then start the round's builders together, in one message, with the agent type `oneshot:builder`. It sets a cheaper model, medium effort, a separate worktree and the working rules. If that type isn't available, use a general-purpose agent with `model: "sonnet"`, `effort: "medium"` and `isolation: "worktree"`. At the max level, pass your own model. Tell each one:
+
+- What its piece must do, with the criteria word for word, and to read `.oneshot/builders.md`.
 - The files it owns and the interfaces it must match. It leaves everything else alone and reports what it needs changed there.
 - The commit to build on. A copy can start from an older one, so the first step is `git merge --ff-only <commit>`.
 - How to set up what Git ignores, such as installed packages, and its own port and data folder so that builders don't collide.
-- The boundaries from `SKILL.md`, and to leave `.oneshot/` alone.
-- To use what it builds, not only write it, and to commit each time something works.
-- To end with a short report: what works and how that was checked, what doesn't, and what still has to be connected.
+- For a general-purpose agent, also the boundaries from `SKILL.md`, to leave `.oneshot/` alone, to use what it builds, to commit each time something works, to keep its reading and pictures few, and to end with a short report.
+
+Say what is needed, not how to write it. A long brief costs you as much as code.
 
 Record in `now.md` who is building what.
 
@@ -47,7 +49,7 @@ A usage limit or a crash can end them. Their commits stay on their branches, and
 
 ## Usage
 
-Several builders use up a plan's limit several times faster. Once it runs out, everything waits for the reset, and the run ends later than it would have alone. If you can see how much is left, look before each round, and start fewer builders when it is low.
+Several builders use up a plan's limit several times faster. Once it runs out, everything waits for the reset, and then every open conversation has to be loaded again in full, which is expensive in itself. If you can see how much is left, look before each round. With less than about a quarter left, finish and merge what is in progress instead of starting more builders.
 
 ## Other work that divides well
 

@@ -1,18 +1,23 @@
 """Local stand-in for the Claude API, for tests. Never contacts the network.
 
 usage: fake_api.py PORT LIMIT_SECONDS LOG STEPS_FILE
-For LIMIT_SECONDS every request gets a 5-hour usage limit error; "5-20" means from second 5 to second 20. Otherwise the "model" plays
-STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn,
+For LIMIT_SECONDS every request gets a 5-hour usage limit error; "12@FILE" starts
+those 12 seconds when FILE appears. Otherwise the "model" plays STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn,
 and a list holds tool calls made together, each {"name": tool, "input": {...}}.
 A JSON object holds one list per conversation: the key is a word found in its messages, "" is for all others.
 """
-import http.server, json, sys, time
+import http.server, json, os, sys, time
 
 port, log = int(sys.argv[1]), open(sys.argv[3], "a", buffering=1)
-begin, limit = (float(x) for x in ("0-" + sys.argv[2]).split("-")[-2:])
+limit, _, trigger = sys.argv[2].partition("@")
 steps, start = json.load(open(sys.argv[4])), time.time()
 steps = steps if isinstance(steps, dict) else {"": steps}
-reset = int(start + limit) + 1 if limit else 0
+
+
+def reset_time():
+    if not float(limit) or trigger and not os.path.exists(trigger):
+        return 0
+    return int((os.path.getmtime(trigger) if trigger else start) + float(limit)) + 1
 
 
 class Handler(http.server.BaseHTTPRequestHandler):
@@ -38,8 +43,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
         messages, main = request.get("messages", []), any(t.get("name") == "Bash" for t in request.get("tools") or [])
         turn = sum(m["role"] == "assistant" for m in messages)
-        entry = {"t": round(time.time() - start, 1), "main": main, "turn": turn, "last": json.dumps(messages[-1:])[-700:]}
-        if start + begin <= time.time() < reset and "HANDOFF" not in json.dumps(messages):
+        entry = {"t": round(time.time() - start, 1), "main": main, "turn": turn, "model": request.get("model"),
+                 "effort": (request.get("output_config") or {}).get("effort"), "lists_max": "oneshot-max" in json.dumps(request), "last": json.dumps(messages[-1:])[-700:]}
+        if time.time() < (reset := reset_time()) and "HANDOFF" not in json.dumps(messages):
             log.write(json.dumps({**entry, "status": 429}) + "\n")
             unified = "anthropic-ratelimit-unified-"
             headers = {"content-type": "application/json", "retry-after": str(max(1, int(reset - time.time()))),

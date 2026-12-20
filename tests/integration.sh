@@ -35,6 +35,12 @@ install_() { setup install $base 0 "$(python3 -c 'import json,sys; print(json.du
   run claude plugin uninstall oneshot@oneshot >/dev/null 2>&1; run claude plugin marketplace remove oneshot >/dev/null 2>&1
   check "uninstalls and leaves nothing enabled" '! run claude plugin list 2>&1 | grep -q "oneshot@oneshot" && ! grep -rqs "oneshot@oneshot\": *true" "$D/cfg/settings.json"'
   check "project notes survive uninstall" '[ -f "$W/.oneshot/criteria.md" ]'; }
+levels_() { setup levels $((base+8)) 0 "$(python3 -c 'import json,sys; print(json.dumps({"You own the outcome": [None, sys.argv[1]+" status"]+[None]*9, "Level: max": [[{"name":"Skill","input":{"skill":"oneshot","args":"Level: max\nTESTIDEA"}}]], "": [None]}))' "$(P levels)")"; S start >/dev/null
+  run claude -p "/oneshot-max TESTIDEA" --allowedTools Skill --output-format stream-json --verbose </dev/null >"$D/out" 2>&1
+  check "/oneshot-max passes the level and the idea on" 'grep -rhs "The request is: Level: max" "$D/cfg/projects" | grep -q TESTIDEA'
+  check "state script still needs no approval" 'grep "toolu_" "$D/api.log" | grep -q "Status: *running"'
+  : > "$D/api.log"; run claude -p "/oneshot-fast" </dev/null >/dev/null 2>&1; check "/oneshot-fast works" 'grep -rqs "Level: fast" "$D/cfg/projects"'
+  check "the extra commands add nothing to other sessions" 'grep -q "\"main\": true" "$D/api.log" && ! grep -q "\"lists_max\": true" "$D/api.log"'; }
 copy_() { setup copy $((base+5)) 0 '[null]'; S start >/dev/null; run claude plugin uninstall oneshot@oneshot >/dev/null 2>&1; K="$D/cfg/skills/oneshot"
   mkdir -p "$D/cfg/skills"; cp -R "$D/src" "$K"; run claude -p "/oneshot status" </dev/null >/dev/null 2>&1
   check "whole repository works from the skills folder" 'grep -rhs "You own the outcome" "$D/cfg/projects" | grep -qF "$K/skills/oneshot/scripts/oneshot.sh"'
@@ -72,12 +78,12 @@ crash_() { setup crash $((base+4)) 24 "$(python3 -c 'import json,sys; p=sys.argv
 split_() { builders split $((base+6)) 0; git_ push -q origin main; git_ remote set-head origin main; git_ commit -q --allow-empty -m newer; git_ tag newest
   S start >/dev/null; run claude -p "/oneshot resume" --allowedTools Bash Agent --output-format stream-json --verbose </dev/null >"$D/out" 2>&1; merged
   check "copies from an old commit caught up" '[ "$(git_ log --format=%P -1 "$(git_ log --format=%H --grep "^A$")")" = "$(git_ rev-parse newest)" ]'; }
-splitnight_() { builders splitnight $((base+7)) 4-16; git_ tag newest; S start >/dev/null; night start >"$D/start" 2>&1; until_ 60 '[ "$(state status)" = done ]'; merged
+splitnight_() { builders splitnight $((base+7)) "12@$D0/splitnight/together.A"; git_ tag newest; S start >/dev/null; night start >"$D/start" 2>&1; until_ 60 '[ "$(state status)" = done ]'; merged
   check "builders hit the usage limit and waited" '[ "$(grep "\"turn\": 1," "$D/api.log" | grep -c "\"status\": 429")" -ge 2 ]'; run claude daemon stop --any >/dev/null 2>&1; }
 git_() { git -C "$W" "$@" 2>/dev/null; }
 builders() { # name port limit: a lead that starts builders A and B together, waits, then merges their branches
   setup "$1" "$2" "$3" "$(python3 -c 'import json,sys; d,p=sys.argv[1:]
-agent=lambda n: {"name":"Agent","input":{"description":n,"prompt":"BUILDER"+n,"subagent_type":"general-purpose","isolation":"worktree"}}
+agent=lambda n: {"name":"Agent","input":{"description":n,"prompt":"BUILDER"+n,"subagent_type":"oneshot:builder"}}
 build=lambda n,o: [f"sh -c \". {d}/build.sh {n} {o}\" {n} {o}", None]
 print(json.dumps({"You own the outcome": [p+" resume", [agent("A"), agent("B")], None, f"sh -c \". {d}/merge.sh\"", p+" set done"]+[None]*5, "BUILDERA": build("A","B"), "BUILDERB": build("B","A"), "": [None]}))' "$D0/$1" "$(P "$1")")"
   # Each builder waits for the other to start, so both finish only if they really run side by side.
@@ -92,11 +98,12 @@ git for-each-ref --format='%(refname:short)' refs/heads | grep -v '^main\$' | wh
 EOF
   (cd "$W"; git branch -M main; git init -q --bare "$D/origin.git"; git remote add origin "$D/origin.git"); }
 merged() { check "two builders work at the same time" '[ -f "$D/together.A" ] && [ -f "$D/together.B" ]'
+  check "they use the cheaper model and effort" '[ "$(grep "\"main\": true, \"turn\": 0," "$D/api.log" | grep "\"model\": \"claude-sonnet" | grep -c "\"effort\": \"medium\"")" = 2 ]'
   check "the lead may wait for them" '! grep -q "still open" "$D/api.log"'
   check "status lists their unmerged work" '[ "$(grep -c "Unmerged: 1 commits and 0" "$D/status")" = 2 ]'
   check "their copies are not committed" '! git_ ls-files | grep -q worktrees'
   check "both parts end up in the project" '[ -f "$W/A.txt" ] && [ -f "$W/B.txt" ] && [ "$(state status)" = done ]'; }
 
-for t in ${*:-install copy finish stall split night splitnight crash}; do ( ${t}_ ) > "$tmp/$t.txt" 2>&1 & done; wait
+for t in ${*:-install levels copy finish stall split night splitnight crash}; do ( ${t}_ ) > "$tmp/$t.txt" 2>&1 & done; wait
 cat "$tmp"/*.txt | grep -E '^(ok|FAIL)'; n=$(cat "$tmp"/*.txt | grep -c '^FAIL'); [ -z "$KEEP" ] || { rm -rf "$KEEP"; cp -R "$tmp" "$KEEP"; }
 echo "integration: $(cat "$tmp"/*.txt | grep -c '^ok') passed, $n failed"; [ "$n" = 0 ]

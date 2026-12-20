@@ -19,8 +19,26 @@ The request is: $ARGUMENTS
 - **`status`:** run `oneshot.sh status`, summarise it with `now.md`, and stop.
 - **`overnight`:** read `references/overnight.md`.
 - **Nothing:** if `.oneshot/run` exists, show its status and offer to resume. Otherwise ask what they want built.
+- **Only a level,** such as `Level: fast`: switch the current run to it, record that in `brief.md`, and continue.
 
 `oneshot.sh` is in `scripts/` beside this file. Run it from the folder this session started in, in this form so that it needs no approval: `sh "${CLAUDE_SKILL_DIR}/scripts/oneshot.sh" status`.
+
+## How much to spend
+
+The user's plan has a usage limit, and a big project can use it all. Work at the level the request names, or at **efficient** if it names none. Record the level in `brief.md`.
+
+| | Efficient (default) | Fast | Max |
+|---|---|---|---|
+| Scope | What was asked, done well. Other good ideas go in the final report | Same | Also additions that make it clearly better |
+| Builders at once | Up to two | Up to five | Up to five, on your own model |
+| Final review | One reviewer on a cheaper model | Same | One per area, on your own model |
+
+Every step sends the whole conversation again, so cost grows with its length as well as with what you write. Unless the level is max:
+
+- Write complete files, put independent commands in one call, and print only the lines you need.
+- Look at an interface when a part is finished, with several sizes side by side in one picture.
+- Give bulky reading to a subagent with `model: "sonnet"` and `effort: "low"`.
+- Repeat a check only when something it covers has changed.
 
 ## Discovery
 
@@ -52,7 +70,7 @@ After approval, make sure the project is a Git repository, write these in `.ones
 - **`now.md`**: the current task, the exact next action, approaches that failed, and open problems. Rewrite it rather than adding to it.
 - **`installed.md`**: anything you installed, with its source, licence, reason, and how to remove it.
 
-Good criteria describe what a user can do or observe. Between them they cover everything the brief promises, so a large project can need dozens, grouped by feature. Include the main features, failure cases, data safety, setup from a clean copy, and documentation. For anything with an interface, include the design criteria from `references/design.md`.
+Good criteria describe what a user can do or observe. Between them they cover everything the brief promises, with related details grouped into one line. Most projects need 10 to 25. Include the main features, failure cases, data safety, setup from a clean copy, and documentation. For anything with an interface, include the design criteria from `references/design.md`.
 
 ## Building
 
@@ -66,11 +84,9 @@ Check a criterion off only after you have seen it work, and record the evidence.
 
 ### Dividing the work
 
-The user chose OneShot to get a finished result soon, and accepts that working in parallel uses more of their plan. Treat running it as their request to use subagents.
+Running OneShot is the user's request to use subagents where they help, within the level's limits. A builder on a cheaper model can be both faster and cheaper than building the same part yourself.
 
-Once you know the work, look for pieces that don't need each other. If at least two sizeable ones could be built at the same time, read `references/parallel.md` and build them side by side. If not, build it yourself, because briefing and merging cost more than they save on a small project. Subagents are also a good way to keep bulky reading out of your context.
-
-If the user asked to save usage, work without parallel builders.
+Once you know the work, look for pieces that don't need each other. If at least two sizeable ones could be built at the same time, read `references/parallel.md` and build them side by side. If not, build it yourself, because briefing and merging cost more than they save on a small project.
 
 ### When something keeps failing
 
@@ -95,6 +111,6 @@ If a permission is denied, find another route or mark the item blocked. Do not w
 
 Compare the product with the user's original request and the brief, feature by feature. Look for placeholders, controls that do nothing, and features that can't be reached. Then run every criterion's check against the finished project, starting from a clean copy where you can.
 
-Get one independent opinion: a subagent with fresh context that gets the brief and the criteria, uses the product, and looks for gaps that matter. For a large product, give several reviewers an area each, at the same time. Fix what is real. One round is normally enough.
+Get one independent opinion: a subagent with fresh context that gets the brief and the criteria, uses the product, and looks for gaps that matter. The level decides how many reviewers and which model. Fix what is real. One round is normally enough.
 
 Run `oneshot.sh set done` and report plainly: what works and how to run it, what is blocked or simulated, what you installed, and anything the user should decide next.
