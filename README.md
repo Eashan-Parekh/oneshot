@@ -39,18 +39,33 @@ Projects with an interface are also used in a real browser, reviewed from screen
 
 | Command | Does |
 |---|---|
-| `/oneshot <idea or task>` | Starts a project, or a large task in the current one |
+| `/oneshot <idea or task>` | Starts a project, or a large task in the current one, at the efficient level |
+| `/oneshot-fast <idea or task>` | The same with more builders at once. Sooner, but uses more |
+| `/oneshot-max <idea or task>` | Full strength. Uses far more |
 | `/oneshot status` | Shows progress |
 | `/oneshot resume` | Continues an interrupted run |
 | `/oneshot overnight` | Moves the run to the background |
 
 If another command is already called `oneshot`, use `/oneshot:oneshot`.
 
+## How much of your plan it uses
+
+| | Efficient (default) | `/oneshot-fast` | `/oneshot-max` |
+|---|---|---|---|
+| What gets built | What you asked for, done well | Same | Also additions that make it clearly better |
+| Parts built at once | Up to two | Up to five | Up to five |
+| Model for those parts | A cheaper one | A cheaper one | The one your session uses |
+| Final review | One reviewer | One reviewer | One per area |
+
+To change the level of a run that has already started, type `/oneshot-fast` or `/oneshot-max` without an idea, or ask for the efficient level.
+
+The main session always uses the model and effort you picked in Claude Code, so those matter too. A whole project is heavy work at any level: expect it to take a large part of a 5-hour limit on a Pro plan.
+
 ## Building in parallel
 
 On a project with parts that don't depend on each other, Claude first builds the foundation they share. Then it starts several subagents at once. Each one builds a part in its own copy of the repository, and Claude merges, connects and tests the parts one by one.
 
-This finishes sooner but uses more of your plan. If the limit runs out, everything waits for the reset, so on a smaller plan a big project can end up no faster. To save usage, say so in your request, for example "one step at a time, save usage". Small projects are never divided.
+If the limit runs out, everything waits for the reset, so on a smaller plan more builders are not always faster. Small projects are never divided.
 
 ## Usage limits
 

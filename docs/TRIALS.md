@@ -37,3 +37,32 @@ A problem becomes a change to Persist only if its cause is in the instructions o
 **Its independent review earned its cost:** it found 11 problems, several giving wrong totals, after 18 of the 20 criteria had first been recorded as met.
 
 **Changes to Persist: none yet.** The two faults belong to this project, not to the instructions. One good result also doesn't show how much Persist contributed. That needs the same idea built without it.
+
+## Trial 2: student planner (2026-12-19, paused)
+
+- **Idea given:** a web app for a whole student life, with courses, assignments, a study plan that builds itself, calendar import, grades, flashcards and a focus timer, plus "don't ask me anything, just build the whole thing".
+- **Version:** commit `8c17e94`, installed only in the trial folder. Claude Opus 5.5, auto mode, Pro plan.
+- **Result: no verdict.** It reached the 5-hour limit after 38 minutes, continued after the reset, and the owner stopped it because it used too much.
+
+| What worked | What didn't |
+|---|---|
+| It built the shared foundation in 21 minutes, then started four builders in the same second, each with its own files, port and data folder | It planned 51 criteria, more than was asked for |
+| The lead built a fifth part meanwhile and waited correctly | Each builder ran on the most expensive model, spent about 60% of its output on thinking, and opened up to 40 pictures |
+| Work survived the limit. The first part merged and was connected | After the limit, four conversations were loaded again in full, about 15% of a window |
+
+### The same part, built the cheaper way
+
+One builder rebuilt "courses and grades" from the same commit and the same brief, with the new rules, a cheaper model and medium effort.
+
+| | Trial 2 builder | Efficient builder |
+|---|---|---|
+| Model | Claude Opus 5.5 | Claude Sonnet 5.5 |
+| Cost at API list prices | $4.35 | $1.80 (59% less) |
+| Tokens written | 109,000 | 75,000 |
+| Time | 14 minutes | 10 minutes |
+| Course grades that differ from a separate calculation, 3,000 random courses | 0 | 0 |
+| "Needed on the final" that differ, 2,974 cases | 38, rare cases with dropped scores | 44, the same kind of case |
+| Type check and unit tests | Pass | Pass |
+| Look | More polished: a bar for every letter, and what each course needs | Clean and complete, plainer |
+
+What this doesn't show: the plan's limit isn't published in list prices, so the real saving may differ. Total tokens including re-read context were not lower (5.8 million against 4.6 million), because this builder still loaded the full tool set. The real builder type starts about 45,000 tokens lighter at every step. No complete project has been run this way yet.

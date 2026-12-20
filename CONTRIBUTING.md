@@ -8,7 +8,7 @@ sh tests/unit.sh
 CLAUDE=$(command -v claude) bash tests/integration.sh
 ```
 
-The unit tests take seconds. The integration tests install the plugin into empty configurations and drive real Claude Code against a fake local API, so they need Python 3 but no account and use no quota. Run one scenario by naming it: `install`, `copy`, `finish`, `stall`, `split`, `night`, `splitnight` or `crash`.
+The unit tests take seconds. The integration tests install the plugin into empty configurations and drive real Claude Code against a fake local API, so they need Python 3 but no account and use no quota. Run one scenario by naming it: `install`, `levels`, `copy`, `finish`, `stall`, `split`, `night`, `splitnight` or `crash`.
 
 ## Ground rules
 

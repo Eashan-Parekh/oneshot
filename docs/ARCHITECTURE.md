@@ -81,7 +81,7 @@ Claude writes the plan and criteria to disk, then works through them in whatever
 
 ### Parallel building
 
-The owner asked for speed over economy, so parallel building is the default wherever a project divides into at least two sizeable, independent parts. `references/parallel.md` holds the method: the lead builds the shared foundation alone, divides by feature with one owner per file, starts the builders together, then merges and connects one part at a time.
+Parallel building is used wherever a project divides into at least two sizeable, independent parts, within the limits of the level (below). `references/parallel.md` holds the method: the lead builds the shared foundation alone, divides by feature with one owner per file, starts the builders together, then merges and connects one part at a time.
 
 | Finding | Consequence |
 |---|---|
@@ -91,6 +91,18 @@ The owner asked for speed over economy, so parallel building is the default wher
 | The copies live in `.claude/worktrees/` and show up as untracked files [T] | Starting a run excludes that folder, so `git add -A` can't commit them |
 | A builder's commits stay on its branch if it dies | `oneshot.sh status` lists unmerged copies, and the reminder after a resume or compaction shows them |
 | Overnight, builders wait through a usage limit and then finish [T, simulated] | Nothing extra needed. In an open session, a builder that hits a limit ends with an error [D], and the lead continues from its branch |
+
+### Levels
+
+Trial 2 ran four builders on the session's own model and used a full Pro 5-hour window in 38 minutes. The owner then asked for about half the usage by default, with commands to turn it up.
+
+| Level | Started with | Differences |
+|---|---|---|
+| Efficient | `/oneshot` | Scope as asked, up to two builders on a cheaper model at medium effort, one reviewer on a cheaper model |
+| Fast | `/oneshot-fast` | Up to five builders |
+| Max | `/oneshot-max` | Up to five builders on the session's model, useful additions to the scope, one reviewer per area |
+
+The number of builders was not the main cost. Their model, their thinking, their screenshots and the 48,000 tokens of tools and skills that each one loaded were. So the cheap settings are enforced, not only requested: builders are a separate agent type, `agents/builder.md`, which fixes the model, the effort, a short tool list (about 3,000 tokens to start with [T]) and the working rules. The two extra commands are hidden from Claude's own skill list, so they add nothing to other sessions [T].
 
 Dynamic workflows were considered as the engine. They scale further, but on Pro the user must switch them on first, and building connected parts needs judgement between steps. Agent teams are experimental and off by default.
 
@@ -281,6 +293,8 @@ oneshot/
     SKILL.md                       short core instructions
     references/                    design quality, parallel work, tools and installs, testing, overnight
     scripts/                       oneshot.sh (state), overnight.sh (background runs), lib.sh
+  skills/oneshot-fast, oneshot-max the same with a different level
+  agents/builder.md                the low-cost parallel builder
   hooks/                           the three hooks
   tests/                           unit tests, fake API server, real-session tests
   docs/  README  CHANGELOG  LICENSE  SECURITY  CONTRIBUTING
@@ -307,7 +321,7 @@ API-key users have no plan windows to wait for, but every request is billed. The
 ### Distribution
 
 1. **GitHub repository as its own marketplace** (primary): `claude plugin install oneshot --marketplace <owner>/<repo>`. Needs 2.1.292 or later; older versions add the marketplace first.
-2. **Manual copy** of `skills/oneshot/` into `~/.claude/skills/`: core skill only.
+2. **Manual copy** of `skills/oneshot/` into `~/.claude/skills/`: core skill only, without the two extra commands and the builder type.
 3. **Anthropic's directory**, submitted from a paid account after the first stable release.
 
 **Install and uninstall** are each one command, documented together at the top of the README. Uninstalling removes everything OneShot added outside projects. A project's `.oneshot/` folder stays, because it belongs to the user.

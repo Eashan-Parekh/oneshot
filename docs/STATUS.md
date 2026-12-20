@@ -4,9 +4,11 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 
 ## Now
 
-- **Current step:** 4, evaluation. Trial 1 is a provisional pass: function, design and honesty were good when tested independently. Details are in `TRIALS.md`.
-- **Installed for the trial:** commit `5739ef3`, copied to the owner's Claude skills folder on 2026-12-18 with every file verified. Remove it by deleting that `oneshot` folder. Rehearsed: no commands, hooks or settings remain; Claude Code keeps two usage counters in `.claude.json` and the old transcripts.
-- **Next action:** the owner tries the trial 1 result with a real bank file and says whether they would use it. Then build the same idea without OneShot, to see what OneShot adds and whether it is worth its cost. That takes roughly half a Pro 5-hour window, so ask first. Overnight tests come after that, when the owner says so.
+- **Name:** OneShot since 2026-12-19, Persist before that.
+- **Current step:** 4, evaluation. The efficient default and the two stronger commands are built, and one builder was measured at 59% less than in trial 2 at list prices. Details are in `TRIALS.md`.
+- **Not proven yet:** that OneShot finishes a large project by itself. Trial 2 hit the usage limit after 38 minutes and the owner stopped it later. It is paused in its own folder, with one of the four parallel parts merged and three finished but unmerged. No complete run has been done at the efficient level.
+- **Installed on the owner's machine:** still the old Persist, commit `5739ef3`, in the Claude skills folder as `persist`, unchanged since the install. Ask before replacing it.
+- **Next action:** replace the installed copy when the owner agrees. Then finish trial 2, or run a new project, at the efficient level, and compare its cost with trials 1 and 2. Ask first, because it uses a large share of a 5-hour limit. Overnight tests come after that, when the owner says so.
 - **How to run the tests here:** `sh tests/unit.sh`, and `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`. `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
 
 ## Milestones
@@ -14,17 +16,17 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 | Step | Status |
 |---|---|
 | 0. Open questions | Done, except two that need the owner's signed-in CLI (below) |
-| 1. Core skill | Works. One real project built end to end |
+| 1. Core skill | Works. One medium project built end to end. Parallel building works in simulation and in trial 2 up to the first merge; a complete large project is still to come |
 | 2. Hooks and loop safeguards | Done and tested |
 | 3. Overnight mode | Start, wait, restart and stop work in simulation. Not tested at a real limit, through real sleep or after a real reboot. Starting by itself at login isn't built |
-| 4. Evaluation and audits | Instructions checked against the main `prompt-audit` patterns, three changes made. Trial 1 done. The full `prompt-audit` and `harness-audit` procedures and the comparison with plain Claude Code are not done |
+| 4. Evaluation and audits | Instructions checked against the main `prompt-audit` patterns, three changes made. Trial 1 done, trial 2 paused. The full `prompt-audit` and `harness-audit` procedures and the comparison with plain Claude Code are not done |
 | 5. Release | Documents, licence and CI workflow written; install, run and uninstall pass in a clean configuration. Not published; CI has never run; Linux and Windows untested |
 
 ## Needs the owner
 
 - A verdict on trial 1, using a real bank file, and a double-click test of its launcher.
 - The CLI installed and signed in, for the overnight tests that remain.
-- A public name and repository address. Several projects are already called "claude-persist". `<owner>/<repo>` in the README is a placeholder.
+- A repository address, and something that tells this OneShot apart from other skills with the same name. `<owner>/<repo>` in the README is a placeholder.
 
 ## Step 0 results
 
@@ -49,6 +51,9 @@ Consequence: the reboot job that starts by itself at login is **not built** unti
 - Scripts are POSIX `sh`, not Python, so macOS and Linux need nothing extra. Criteria are a Markdown checklist (`criteria.md`) and run state is `key=value` (`run`), so no JSON parser is needed.
 
 ## Found by testing
+
+- Parallel builders can start from an old commit on the remote, and their working copies show up as untracked files. Both are handled.
+- Hitting a usage limit with several builders open is expensive in itself: each conversation is loaded again in full afterwards, about 15% of a Pro window in trial 2.
 
 - Background sessions move into a separate Git worktree by default. `worktree.bgIsolation: none` keeps the work in the project folder.
 - An overnight session could be refused its own state script and never finish. It now has a narrow allow rule.
