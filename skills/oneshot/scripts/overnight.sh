@@ -30,6 +30,8 @@ launch() { # claude arguments...
   id=$(printf '%s\n' "$out" | sed -n 's/.*backgrounded[^0-9a-f]*\([0-9a-f]\{8\}\).*/\1/p' | head -n 1)
   [ -n "$id" ] || { echo "$out" >&2; return 1; }
   i=0; until alive "$id" || [ $i -ge 15 ]; do sleep 1; i=$((i + 1)); done # a new session takes a moment to be listed
+  # On a slow machine it can take longer. Note when it started, so a check meanwhile doesn't start a second copy.
+  if alive "$id"; then run_set launched ""; else run_set launched "$(date +%s)"; fi
   run_set session "$(agent_field "$id" sessionId)"; run_set mode overnight
   if [ -n "$pid" ] && command -v caffeinate >/dev/null 2>&1; then nohup caffeinate -i -w "$pid" >/dev/null 2>&1 & fi
 }
@@ -50,7 +52,8 @@ case ${1:-} in
     mkdir "$P/lock" 2>/dev/null || { echo "Another check is in progress."; exit 0; }
     trap 'rmdir "$P/lock" 2>/dev/null' EXIT
     sid=$(run_get session)
-    if alive "$sid" || { sleep 5; alive "$sid"; }; then echo "Running: $sid"; exit 0; fi
+    if alive "$sid" || { sleep 5; alive "$sid"; }; then run_set launched ""; echo "Running: $sid"; exit 0; fi
+    t=$(run_get launched); if [ -n "$t" ] && [ $(( $(date +%s) - t )) -lt 120 ]; then echo "Still starting: $sid"; exit 0; fi
     fp=$(fingerprint); n=$(run_get revivals)
     if [ "$fp" = "$(run_get revival_fp)" ]; then n=$(( ${n:-0} + 1 )); else n=1; fi
     if [ "$n" -gt 3 ]; then

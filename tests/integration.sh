@@ -8,7 +8,7 @@ trap 'kill $(cat "$tmp"/*/api.pid 2>/dev/null) 2>/dev/null; rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"; printf '#!/bin/sh\nexec "%s" "$@"\n' "$CLAUDE" > "$tmp/bin/claude"; chmod +x "$tmp/bin/claude"
 
 check() { if eval "$2"; then echo "ok   [$name] $1"; else echo "FAIL [$name] $1"; [ -z "$CI" ] || debug | sed "s/^/debug [$name] /"; fi; }
-debug() { echo "status=$(state status) session=$(state session)"; tail -3 "$D/start" 2>/dev/null; night check 2>&1 | head -3; run claude agents --json --all 2>&1 | head -c 600; echo
+debug() { echo "status=$(state status) reason=$(state reason) launched=$(state launched) gate=$(cat "$W/.oneshot/gate" 2>/dev/null)"; tail -3 "$D/start" 2>/dev/null; night check 2>&1 | head -3; run claude agents --json --all 2>&1 | head -c 600; echo
   grep -o '"t": [0-9.]*\|"session": [^,]*\|"status": [0-9]*' "$D/api.log" | paste -d" " - - - | tail -8; }
 run() { (cd "$W" && env -i HOME="$D/home" CLAUDE_CONFIG_DIR="$D/cfg" PATH="$tmp/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" USER=test TERM=xterm DISABLE_AUTOUPDATER=1 \
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_API_KEY=fake-key ONESHOT_PERMISSION_MODE=acceptEdits $EXTRA "$@"); }
