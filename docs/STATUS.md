@@ -7,8 +7,8 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 - **Name:** OneShot since 2026-12-19, Persist before that.
 - **Current step:** 4, evaluation. The efficient default and the two stronger commands are built, and one builder was measured at 59% less than in trial 2 at list prices. Details are in `TRIALS.md`.
 - **Not proven yet:** that OneShot finishes a large project by itself. Trial 2 hit the usage limit after 38 minutes and the owner stopped it later. It is paused in its own folder, with one of the four parallel parts merged and three finished but unmerged. No complete run has been done at the efficient level.
-- **Installed on the owner's machine:** still the old Persist, commit `5739ef3`, in the Claude skills folder as `persist`, unchanged since the install. Ask before replacing it.
-- **Next action:** replace the installed copy when the owner agrees. Then finish trial 2, or run a new project, at the efficient level, and compare its cost with trials 1 and 2. Ask first, because it uses a large share of a 5-hour limit. Overnight tests come after that, when the owner says so.
+- **Installed on the owner's machine:** OneShot, commit `38611f8`, in the Claude skills folder as `oneshot`, replacing Persist on 2026-12-20 with the owner's approval. The copied files match the commit. A new session loads `oneshot:oneshot` and `oneshot:builder`, and no longer loads Persist. Deleting that folder removes it completely.
+- **Next action:** finish trial 2, or run a new project, at the efficient level, and compare its cost with trials 1 and 2. Ask first, because it uses a large share of a 5-hour limit. Overnight tests come after that, when the owner says so.
 - **How to run the tests here:** `sh tests/unit.sh`, and `CLAUDE="<desktop app's claude binary>" bash tests/integration.sh [scenario...]`. `KEEP=<dir>` keeps the logs. The binary is under `~/Library/Application Support/Claude/claude-code/<version>/`.
 
 ## Milestones
