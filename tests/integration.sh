@@ -26,7 +26,9 @@ P() { printf 'sh "%s/src/skills/oneshot/scripts/oneshot.sh"' "$tmp/$1"; }
 S() { run sh "$D/src/skills/oneshot/scripts/oneshot.sh" "$@"; }
 night() { run sh "$D/src/skills/oneshot/scripts/overnight.sh" "$@"; }
 state() { sed -n "s/^$1=//p" "$W/.oneshot/run" 2>/dev/null; }
-is_claude() { basename "$(ps -o comm= -p "$1")" | grep -q "^claude" || { [ -e "/proc/$1/exe" ] && [ "$(readlink "/proc/$1/exe")" = "$(readlink -f "$CLAUDE")" ]; }; }
+is_claude() { # by name, or by the file it runs: installers name the binary after its version
+  c=$(ps -o comm= -p "$1"); e=$(readlink "/proc/$1/exe" 2>/dev/null || readlink -f "$c" 2>/dev/null)
+  basename "$c" | grep -q "^claude" || [ "$e" = "$(readlink -f "$CLAUDE")" ]; }
 after() { python3 - "$D/api.log" "$1" "$(cat "$D/api.start")" <<'PY'
 import json, sys
 for line in open(sys.argv[1]):
