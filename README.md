@@ -10,15 +10,43 @@ A Claude Code plugin that takes a whole project, or a large task in an existing 
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and Git. Replace `<owner>/<repo>` with this repository's address.
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Git. OneShot works wherever Claude Code does: in a terminal, the desktop app or an editor.
+
+**In a terminal**, run:
 
 ```bash
 claude plugin install oneshot --marketplace <owner>/<repo>
 ```
 
-On versions before 2.1.292, run `claude plugin marketplace add <owner>/<repo>` and then `claude plugin install oneshot@oneshot`. In the desktop app, use the plugin manager to add the same marketplace.
+If that says `--marketplace` is unknown, your Claude Code is older than 2.1.292. Update it, or run these two instead:
 
-Start a new session in your project's folder and type `/oneshot`, followed by your idea.
+```bash
+claude plugin marketplace add <owner>/<repo>
+```
+
+```bash
+claude plugin install oneshot@oneshot
+```
+
+**Inside a Claude Code session**, type `/plugin marketplace add <owner>/<repo>`, then `/plugin install oneshot@oneshot`.
+
+Then start a **new** session in your project's folder and type `/oneshot`, followed by your idea. Sessions that were already open don't see it.
+
+To install it for one project only, add `--scope project` to the install command and run it in that project's folder. OneShot is then turned on in that project only, through its `.claude/settings.json`.
+
+### Update
+
+```bash
+claude plugin marketplace update oneshot
+```
+
+```bash
+claude plugin update oneshot@oneshot
+```
+
+### Without the plugin system
+
+Copy this whole repository into `~/.claude/skills/oneshot`, or `.claude/skills/oneshot` inside one project. Claude Code loads it as a plugin from there, with its commands and hooks. Delete the folder to remove it.
 
 ## Uninstall
 
