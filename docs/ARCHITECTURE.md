@@ -320,7 +320,7 @@ API-key users have no plan windows to wait for, but every request is billed. The
 
 ### Distribution
 
-1. **GitHub repository as its own marketplace** (primary): `claude plugin install oneshot --marketplace <owner>/<repo>`. Needs 2.1.292 or later; older versions add the marketplace first.
+1. **GitHub repository as its own marketplace** (primary): `claude plugin install oneshot --marketplace Eashan-Parekh/oneshot`. Needs 2.1.292 or later; older versions add the marketplace first.
 2. **Manual copy** of `skills/oneshot/` into `~/.claude/skills/`: core skill only, without the two extra commands and the builder type.
 3. **Anthropic's directory**, submitted from a paid account after the first stable release.
 

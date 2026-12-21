@@ -26,7 +26,7 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 
 - A verdict on trial 1, using a real bank file, and a double-click test of its launcher.
 - The CLI installed and signed in, for the overnight tests that remain.
-- A repository address, and something that tells this OneShot apart from other skills with the same name. `<owner>/<repo>` in the README is a placeholder.
+- Something that tells this OneShot apart from other skills with the same name, for listings.
 
 ## Step 0 results
 

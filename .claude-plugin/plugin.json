@@ -2,7 +2,19 @@
   "name": "oneshot",
   "version": "0.1.0",
   "description": "Take a whole project or a large task from one request to a finished, tested result. Plans, builds independent parts in parallel and verifies on its own, across context limits and usage limits.",
-  "author": { "name": "OneShot contributors" },
+  "author": {
+    "name": "OneShot contributors"
+  },
   "license": "MIT",
-  "keywords": ["autonomous", "parallel", "subagents", "long-running", "project", "resume", "overnight"]
+  "keywords": [
+    "autonomous",
+    "parallel",
+    "subagents",
+    "long-running",
+    "project",
+    "resume",
+    "overnight"
+  ],
+  "homepage": "https://github.com/Eashan-Parekh/oneshot",
+  "repository": "https://github.com/Eashan-Parekh/oneshot"
 }

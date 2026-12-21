@@ -15,20 +15,20 @@ You need [Claude Code](https://code.claude.com/docs/en/setup) and Git. OneShot w
 **In a terminal**, run:
 
 ```bash
-claude plugin install oneshot --marketplace <owner>/<repo>
+claude plugin install oneshot --marketplace Eashan-Parekh/oneshot
 ```
 
 If that says `--marketplace` is unknown, your Claude Code is older than 2.1.292. Update it, or run these two instead:
 
 ```bash
-claude plugin marketplace add <owner>/<repo>
+claude plugin marketplace add Eashan-Parekh/oneshot
 ```
 
 ```bash
 claude plugin install oneshot@oneshot
 ```
 
-**Inside a Claude Code session**, type `/plugin marketplace add <owner>/<repo>`, then `/plugin install oneshot@oneshot`.
+**Inside a Claude Code session**, type `/plugin marketplace add Eashan-Parekh/oneshot`, then `/plugin install oneshot@oneshot`.
 
 Then start a **new** session in your project's folder and type `/oneshot`, followed by your idea. Sessions that were already open don't see it.
 
