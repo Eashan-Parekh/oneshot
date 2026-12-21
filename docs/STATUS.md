@@ -52,7 +52,9 @@ Consequence: the reboot job that starts by itself at login is **not built** unti
 
 ## Found by testing
 
-- On GitHub's machines the installed binary runs under its version number, not "claude", and setup is slow enough to use up a fixed test limit. The tests now find the service by the file it runs and start their limits at the run's first request. OneShot itself needed no change.
+- On GitHub's machines the installed binary runs under its version number, not "claude", and setup is slow enough to use up a fixed test limit. The tests now find the service by the file it runs and start their limits at the run's first request. OneShot itself needed no change for those.
+- On a slow machine a restarted overnight session can take more than 15 seconds to appear, and a second check in that time started another copy. Fixed: a check now waits up to two minutes for a session that is still starting.
+- Open: in one of about eight runs on GitHub's Mac, an overnight run that had just hit the usage limit briefly showed as stalled, then finished normally. It hasn't happened again in five runs since, and the tests now print the details if it does. If it is real, a run could stop at a real usage limit instead of waiting.
 
 - Parallel builders can start from an old commit on the remote, and their working copies show up as untracked files. Both are handled.
 - Hitting a usage limit with several builders open is expensive in itself: each conversation is loaded again in full afterwards, about 15% of a Pro window in trial 2.
