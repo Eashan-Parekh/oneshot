@@ -63,8 +63,8 @@ finish_() { setup finish $((base+1)) 0 "$(python3 -c 'import json,sys; p=sys.arg
 stall_() { setup stall $((base+2)) 0 "$(python3 -c 'import json,sys; print(json.dumps([sys.argv[1]+" resume"]+[None]*30))' "$(P stall)")"
   S start >/dev/null; run claude -p "go" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/out" 2>&1
   check "unproductive loop is stopped" '[ "$(state status)" = stalled ]'; check "within 6 model turns" '[ "$(grep -c "\"main\": true" "$D/api.log")" -le 6 ]'; }
-night_() { setup night $((base+3)) "16@$D0/night/go" "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps({"UNRELATED": [], "HANDOFF": [sys.argv[2]+" start", None], "": [p+" resume", "sh -c \"git rev-parse --show-toplevel > where.txt\"", "git push origin main", "curl -s http://127.0.0.1:1/", "sh -c \"echo \\\"- [x] one\\\" > .oneshot/criteria.md\"", p+" set done", None]}))' "$(P night)" "$(O night)")"
-  run claude --bg "UNRELATED" >/dev/null 2>&1; S start >/dev/null; touch "$D/go"; run claude -p "HANDOFF" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/start" 2>&1
+night_() { setup night $((base+3)) "16@~You own the outcome" "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps({"UNRELATED": [], "HANDOFF": [sys.argv[2]+" start", None], "": [p+" resume", "sh -c \"git rev-parse --show-toplevel > where.txt\"", "git push origin main", "curl -s http://127.0.0.1:1/", "sh -c \"echo \\\"- [x] one\\\" > .oneshot/criteria.md\"", p+" set done", None]}))' "$(P night)" "$(O night)")"
+  run claude --bg "UNRELATED" >/dev/null 2>&1; S start >/dev/null; run claude -p "HANDOFF" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/start" 2>&1
   check "starts from inside another Claude session" 'grep -q "Running in the background" "$D/start"'
   check "waits at the usage limit" 'until_ 15 "grep -q \"\\\"status\\\": 429\" \"\$D/api.log\"" && [ "$(state status)" = running ]'
   check "finishes by itself after the reset" 'until_ 40 "[ \"\$(state status)\" = done ]"'
@@ -73,7 +73,7 @@ night_() { setup night $((base+3)) "16@$D0/night/go" "$(python3 -c 'import json,
   check "push refused despite an allow rule" 'grep -q "git push origin main has been denied" "$D/api.log"'
   check "unapproved command refused, not left waiting" 'grep "toolu_3" "$D/api.log" | grep -q "requires approval"'
   check "nothing to restart when done" 'night check | grep -q "Nothing to restart"'; run claude daemon stop --any >/dev/null 2>&1; }
-crash_() { setup crash $((base+4)) 24 "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps([p+" resume", "sh -c \"echo \\\"- [x] one\\\" > .oneshot/criteria.md\"", p+" set done", None]))' "$(P crash)")"
+crash_() { setup crash $((base+4)) "24@~You own the outcome" "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps([p+" resume", "sh -c \"echo \\\"- [x] one\\\" > .oneshot/criteria.md\"", p+" set done", None]))' "$(P crash)")"
   S start >/dev/null; night start >"$D/start" 2>&1; sid=$(state session); check "session recorded" '[ ${#sid} = 36 ]'; check "check leaves a live run alone" 'night check | grep -q "^Running"'
   # Power cut: kill the worker and the service above it, and only those (claude processes started by this test).
   w=$(run claude agents --json --all | sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' | head -1); p=$w; kills=

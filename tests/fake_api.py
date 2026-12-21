@@ -2,7 +2,7 @@
 
 usage: fake_api.py PORT LIMIT_SECONDS LOG STEPS_FILE
 For LIMIT_SECONDS every request gets a 5-hour usage limit error; "12@FILE" starts
-those 12 seconds when FILE appears. Otherwise the "model" plays STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn,
+those 12 seconds when FILE appears, "12@~TEXT" at the first request containing TEXT. Otherwise the "model" plays STEPS_FILE, a JSON list indexed by assistant turns so far: a string runs as a Bash command, null ends the turn,
 and a list holds tool calls made together, each {"name": tool, "input": {...}}.
 A JSON object holds one list per conversation: the key is a word found in its messages, "" is for all others.
 """
@@ -14,7 +14,14 @@ steps, start = json.load(open(sys.argv[4])), time.time()
 steps = steps if isinstance(steps, dict) else {"": steps}
 
 
-def reset_time():
+seen = {}  # limit form TEXT~SECONDS: starts at the first request that contains TEXT
+
+
+def reset_time(body=""):
+    if trigger.startswith("~"):
+        if trigger[1:] in body:
+            seen.setdefault("at", time.time())
+        return int(seen["at"] + float(limit)) + 1 if "at" in seen else 0
     if not float(limit) or trigger and not os.path.exists(trigger):
         return 0
     return int((os.path.getmtime(trigger) if trigger else start) + float(limit)) + 1
@@ -47,7 +54,7 @@ class Handler(http.server.BaseHTTPRequestHandler):
         except ValueError: session = None
         entry = {"t": round(time.time() - start, 1), "session": session, "main": main, "turn": turn, "model": request.get("model"),
                  "effort": (request.get("output_config") or {}).get("effort"), "lists_max": "oneshot-max" in json.dumps(request), "last": json.dumps(messages[-1:])[-700:]}
-        if time.time() < (reset := reset_time()) and "HANDOFF" not in json.dumps(messages):
+        if time.time() < (reset := reset_time(json.dumps(messages))) and "HANDOFF" not in json.dumps(messages):
             log.write(json.dumps({**entry, "status": 429}) + "\n")
             unified = "anthropic-ratelimit-unified-"
             headers = {"content-type": "application/json", "retry-after": str(max(1, int(reset - time.time()))),
