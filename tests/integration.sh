@@ -15,7 +15,7 @@ setup() { # name port limit steps-json
   echo "{\"hasCompletedOnboarding\":true,\"customApiKeyResponses\":{\"approved\":[\"fake-key\"]},\"projects\":{\"$W\":{\"hasTrustDialogAccepted\":true}}}" > "$D/cfg/.claude.json"
   echo '{"permissions":{"allow":["Bash(sh -c *)","Bash(git rev-parse *)","Bash(git push *)"]}}' > "$W/.claude/settings.json"
   printf -- '- [ ] one\n' > "$W/.oneshot/criteria.md"; (cd "$W"; git init -q; git config user.email t@t; git config user.name t; git add -A; git commit -qm start)
-  echo "$4" > "$D/steps.json"; python3 "$repo/tests/fake_api.py" "$port" "$3" "$D/api.log" "$D/steps.json" & echo $! > "$D/api.pid"
+  echo "$4" > "$D/steps.json"; python3 -c "import time; print(time.time())" > "$D/api.start"; python3 "$repo/tests/fake_api.py" "$port" "$3" "$D/api.log" "$D/steps.json" & echo $! > "$D/api.pid"
   mkdir "$D/src"; (cd "$repo" && git ls-files -co --exclude-standard | tar -cf - -T -) | tar -xf - -C "$D/src"
   run claude plugin marketplace add "$D/src" >"$D/install.txt" 2>&1; run claude plugin install oneshot@oneshot >>"$D/install.txt" 2>&1
 }
@@ -24,6 +24,14 @@ P() { printf 'sh "%s/src/skills/oneshot/scripts/oneshot.sh"' "$tmp/$1"; }
 S() { run sh "$D/src/skills/oneshot/scripts/oneshot.sh" "$@"; }
 night() { run sh "$D/src/skills/oneshot/scripts/overnight.sh" "$@"; }
 state() { sed -n "s/^$1=//p" "$W/.oneshot/run" 2>/dev/null; }
+is_claude() { basename "$(ps -o comm= -p "$1")" | grep -q "^claude" || { [ -e "/proc/$1/exe" ] && [ "$(readlink "/proc/$1/exe")" = "$(readlink -f "$CLAUDE")" ]; }; }
+after() { python3 - "$D/api.log" "$1" "$(cat "$D/api.start")" <<'PY'
+import json, sys
+for line in open(sys.argv[1]):
+    e = json.loads(line)
+    if e["main"] and e["status"] == 200 and e["t"] + float(sys.argv[3]) > float(sys.argv[2]): print(e["session"])
+PY
+}
 until_() { i=0; while [ $i -lt "$1" ]; do eval "$2" && return 0; sleep 1; i=$((i+1)); done; return 1; }
 
 install_() { setup install $base 0 "$(python3 -c 'import json,sys; print(json.dumps([sys.argv[1]+" status"]+[None]*9))' "$(P install)")"; S start >/dev/null
@@ -56,7 +64,7 @@ stall_() { setup stall $((base+2)) 0 "$(python3 -c 'import json,sys; print(json.
 night_() { setup night $((base+3)) 16 "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps({"UNRELATED": [], "HANDOFF": [sys.argv[2]+" start", None], "": [p+" resume", "sh -c \"git rev-parse --show-toplevel > where.txt\"", "git push origin main", "curl -s http://127.0.0.1:1/", "sh -c \"echo \\\"- [x] one\\\" > .oneshot/criteria.md\"", p+" set done", None]}))' "$(P night)" "$(O night)")"
   run claude --bg "UNRELATED" >/dev/null 2>&1; S start >/dev/null; run claude -p "HANDOFF" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/start" 2>&1
   check "starts from inside another Claude session" 'grep -q "Running in the background" "$D/start"'
-  check "waits at the usage limit" 'sleep 2; grep -q "\"status\": 429" "$D/api.log" && [ "$(state status)" = running ]'
+  check "waits at the usage limit" 'until_ 15 "grep -q \"\\\"status\\\": 429\" \"\$D/api.log\"" && [ "$(state status)" = running ]'
   check "finishes by itself after the reset" 'until_ 40 "[ \"\$(state status)\" = done ]"'
   check "state script allowed by the narrow rule" 'grep "toolu_0" "$D/api.log" | grep -q "Status: *running"'
   check "works in the project folder" '[ "$(cat "$W/where.txt" 2>/dev/null)" = "$W" ]'
@@ -67,13 +75,13 @@ crash_() { setup crash $((base+4)) 24 "$(python3 -c 'import json,sys; p=sys.argv
   S start >/dev/null; night start >"$D/start" 2>&1; sid=$(state session); check "session recorded" '[ ${#sid} = 36 ]'; check "check leaves a live run alone" 'night check | grep -q "^Running"'
   # Power cut: kill the worker and the service above it, and only those (claude processes started by this test).
   w=$(run claude agents --json --all | sed -n 's/.*"pid": *\([0-9]*\).*/\1/p' | head -1); p=$w; kills=
-  while [ "${p:-1}" -gt 1 ] && basename "$(ps -o comm= -p "$p")" | grep -q "^claude"; do kills="$kills $p"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
-  kill -9 $kills; sleep 1; check "power cut really killed it ($(echo $kills | wc -w | tr -d ' ') processes)" '[ -n "$w" ] && ! kill -0 "$w" 2>/dev/null'
+  while [ "${p:-1}" -gt 1 ] && is_claude "$p"; do kills="$kills $p"; p=$(ps -o ppid= -p "$p" | tr -d ' '); done
+  kill -9 $kills; sleep 1; cut=$(python3 -c "import time; print(time.time())"); [ -n "$w" ] || run claude agents --json --all; check "power cut really killed it ($(echo $kills | wc -w | tr -d ' ') processes)" '[ -n "$w" ] && ! kill -0 "$w" 2>/dev/null'
   check "check restarts a dead run" 'night check > "$D/check" 2>&1; grep -q "^Restarted" "$D/check"'; check "repeating the check does nothing" 'night check >/dev/null 2>&1; [ "$(state revivals)" = 1 ]'
   check "new session recorded at once" '[ -n "$(state session)" ]'
   check "original conversation kept" 'until_ 10 "grep -qs \"You own the outcome\" \"$D\"/cfg/projects/*/$(state session).jsonl"'
   check "restarted run finishes" 'until_ 45 "[ \"\$(state status)\" = done ]"'
-  check "only one session did the work" '[ -z "$(grep "\"main\": true" "$D/api.log" | grep "\"status\": 200" | grep -o "\"turn\": [0-9]*" | sort | uniq -d)" ]'; run claude daemon stop --any >/dev/null 2>&1; }
+  check "only the new session works after the restart" '[ "$(after "$cut" | sort -u)" = "$(state session)" ]'; run claude daemon stop --any >/dev/null 2>&1; }
 
 split_() { builders split $((base+6)) 0; git_ push -q origin main; git_ remote set-head origin main; git_ commit -q --allow-empty -m newer; git_ tag newest
   S start >/dev/null; run claude -p "/oneshot resume" --allowedTools Bash Agent --output-format stream-json --verbose </dev/null >"$D/out" 2>&1; merged

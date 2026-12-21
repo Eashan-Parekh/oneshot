@@ -43,7 +43,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
         request = json.loads(self.rfile.read(int(self.headers.get("content-length") or 0)) or b"{}")
         messages, main = request.get("messages", []), any(t.get("name") == "Bash" for t in request.get("tools") or [])
         turn = sum(m["role"] == "assistant" for m in messages)
-        entry = {"t": round(time.time() - start, 1), "main": main, "turn": turn, "model": request.get("model"),
+        try: session = json.loads((request.get("metadata") or {}).get("user_id") or "{}").get("session_id")
+        except ValueError: session = None
+        entry = {"t": round(time.time() - start, 1), "session": session, "main": main, "turn": turn, "model": request.get("model"),
                  "effort": (request.get("output_config") or {}).get("effort"), "lists_max": "oneshot-max" in json.dumps(request), "last": json.dumps(messages[-1:])[-700:]}
         if time.time() < (reset := reset_time()) and "HANDOFF" not in json.dumps(messages):
             log.write(json.dumps({**entry, "status": 429}) + "\n")
