@@ -124,7 +124,7 @@ Only combinations that have actually been tested are marked as working.
 | | Status |
 |---|---|
 | macOS 26, Claude Code 2.1.353 | Tested with a simulated Claude API and simulated usage limits. Not yet tested against a real subscription limit |
-| Linux | Not tested yet; written for it |
+| Linux | All automated tests pass on GitHub's Linux machines, including overnight mode, using the stand-in API. Not yet used for a real project |
 | Windows | Not tested. Needs Git Bash or WSL for the hooks |
 | Other Agent Skills tools | Not tested. The instructions load, but nothing enforces completion and there is no overnight mode |
 

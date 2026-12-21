@@ -20,7 +20,7 @@ Read this first when resuming work. Design: `ARCHITECTURE.md`.
 | 2. Hooks and loop safeguards | Done and tested |
 | 3. Overnight mode | Start, wait, restart and stop work in simulation. Not tested at a real limit, through real sleep or after a real reboot. Starting by itself at login isn't built |
 | 4. Evaluation and audits | Instructions checked against the main `prompt-audit` patterns, three changes made. Trial 1 done, trial 2 paused. The full `prompt-audit` and `harness-audit` procedures and the comparison with plain Claude Code are not done |
-| 5. Release | Documents, licence and CI workflow written; install, run and uninstall pass in a clean configuration. Not published; CI has never run; Linux and Windows untested |
+| 5. Release | Documents, licence and CI workflow written; install, run and uninstall pass in a clean configuration. Published at github.com/Eashan-Parekh/oneshot on 2026-12-20. Every automated test passes on GitHub on Linux and macOS. Windows untested |
 
 ## Needs the owner
 
@@ -51,6 +51,8 @@ Consequence: the reboot job that starts by itself at login is **not built** unti
 - Scripts are POSIX `sh`, not Python, so macOS and Linux need nothing extra. Criteria are a Markdown checklist (`criteria.md`) and run state is `key=value` (`run`), so no JSON parser is needed.
 
 ## Found by testing
+
+- On GitHub's machines the installed binary runs under its version number, not "claude", and setup is slow enough to use up a fixed test limit. The tests now find the service by the file it runs and start their limits at the run's first request. OneShot itself needed no change.
 
 - Parallel builders can start from an old commit on the remote, and their working copies show up as untracked files. Both are handled.
 - Hitting a usage limit with several builders open is expensive in itself: each conversation is loaded again in full afterwards, about 15% of a Pro window in trial 2.
