@@ -7,7 +7,9 @@ tmp=$(cd "$(mktemp -d)" && pwd -P); D0=$tmp; base=${PORT:-18950}
 trap 'kill $(cat "$tmp"/*/api.pid 2>/dev/null) 2>/dev/null; rm -rf "$tmp"' EXIT
 mkdir "$tmp/bin"; printf '#!/bin/sh\nexec "%s" "$@"\n' "$CLAUDE" > "$tmp/bin/claude"; chmod +x "$tmp/bin/claude"
 
-check() { if eval "$2"; then echo "ok   [$name] $1"; else echo "FAIL [$name] $1"; fi; }
+check() { if eval "$2"; then echo "ok   [$name] $1"; else echo "FAIL [$name] $1"; [ -z "$CI" ] || debug | sed "s/^/debug [$name] /"; fi; }
+debug() { echo "status=$(state status) session=$(state session)"; tail -3 "$D/start" 2>/dev/null; night check 2>&1 | head -3; run claude agents --json --all 2>&1 | head -c 600; echo
+  grep -o '"t": [0-9.]*\|"session": [^,]*\|"status": [0-9]*' "$D/api.log" | paste -d" " - - - | tail -8; }
 run() { (cd "$W" && env -i HOME="$D/home" CLAUDE_CONFIG_DIR="$D/cfg" PATH="$tmp/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin" USER=test TERM=xterm DISABLE_AUTOUPDATER=1 \
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 ANTHROPIC_BASE_URL="http://127.0.0.1:$port" ANTHROPIC_API_KEY=fake-key ONESHOT_PERMISSION_MODE=acceptEdits $EXTRA "$@"); }
 setup() { # name port limit steps-json
@@ -64,7 +66,7 @@ stall_() { setup stall $((base+2)) 0 "$(python3 -c 'import json,sys; print(json.
 night_() { setup night $((base+3)) "16@$D0/night/go" "$(python3 -c 'import json,sys; p=sys.argv[1]; print(json.dumps({"UNRELATED": [], "HANDOFF": [sys.argv[2]+" start", None], "": [p+" resume", "sh -c \"git rev-parse --show-toplevel > where.txt\"", "git push origin main", "curl -s http://127.0.0.1:1/", "sh -c \"echo \\\"- [x] one\\\" > .oneshot/criteria.md\"", p+" set done", None]}))' "$(P night)" "$(O night)")"
   run claude --bg "UNRELATED" >/dev/null 2>&1; S start >/dev/null; touch "$D/go"; run claude -p "HANDOFF" --allowedTools Bash --output-format stream-json --verbose </dev/null >"$D/start" 2>&1
   check "starts from inside another Claude session" 'grep -q "Running in the background" "$D/start"'
-  check "waits at the usage limit" 'until_ 15 "grep -q \"\\\"status\\\": 429\" \"\$D/api.log\"" && [ "$(state status)" = running ] || { echo "debug: status=$(state status) $(ls "$D/go")"; grep -o "\"t\": [0-9.]*\|\"status\": [0-9]*" "$D/api.log" | paste -d" " - - | tr "\n" ";"; echo; false; }'
+  check "waits at the usage limit" 'until_ 15 "grep -q \"\\\"status\\\": 429\" \"\$D/api.log\"" && [ "$(state status)" = running ]'
   check "finishes by itself after the reset" 'until_ 40 "[ \"\$(state status)\" = done ]"'
   check "state script allowed by the narrow rule" 'grep "toolu_0" "$D/api.log" | grep -q "Status: *running"'
   check "works in the project folder" '[ "$(cat "$W/where.txt" 2>/dev/null)" = "$W" ]'
@@ -113,5 +115,5 @@ merged() { check "two builders work at the same time" '[ -f "$D/together.A" ] &&
   check "both parts end up in the project" '[ -f "$W/A.txt" ] && [ -f "$W/B.txt" ] && [ "$(state status)" = done ]'; }
 
 for t in ${*:-install levels copy finish stall split night splitnight crash}; do ( ${t}_ ) > "$tmp/$t.txt" 2>&1 & done; wait
-cat "$tmp"/*.txt | grep -E '^(ok|FAIL)'; n=$(cat "$tmp"/*.txt | grep -c '^FAIL'); [ -z "$KEEP" ] || { rm -rf "$KEEP"; cp -R "$tmp" "$KEEP"; }
+cat "$tmp"/*.txt | grep -E '^(ok|FAIL|debug)'; n=$(cat "$tmp"/*.txt | grep -c '^FAIL'); [ -z "$KEEP" ] || { rm -rf "$KEEP"; cp -R "$tmp" "$KEEP"; }
 echo "integration: $(cat "$tmp"/*.txt | grep -c '^ok') passed, $n failed"; [ "$n" = 0 ]
